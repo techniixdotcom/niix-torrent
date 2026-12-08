@@ -16,6 +16,15 @@ carrying the NiiX brand palette throughout the UI.
 - Windows installer and uninstaller, and a Flatpak for Linux
 - Peer-ID prefix `-NX-`, user agent `NiiXTorrent/x.y.z`
 
+## Themes
+
+<p align="center">
+  <img src="screens/dark.png" alt="NiiX Torrent dark" />
+</p>
+<p align="center">
+  <img src="screens/light.png" alt="NiiX Torrent light 1" />
+</p>
+
 ## Install
 
 - **Windows 10 / 11:** run `NiiXTorrent-<version>-x64-setup.exe`
