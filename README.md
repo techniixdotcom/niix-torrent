@@ -34,11 +34,6 @@ everything it needs:
   2) Upload the source code to GitHub
 ```
 
-Built with libtorrent 2.1.2, wxWidgets 3.3.4, Boost 1.92, fmt 12.2,
-nlohmann/json 3.12, OpenSSL 3.6, SQLite and ANTLR 4.13.2.
-
-
-
 translations made with love by:
 
 🇮🇩 Indonesian by @zmni
