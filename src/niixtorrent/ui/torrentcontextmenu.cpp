@@ -189,8 +189,6 @@ TorrentContextMenu::TorrentContextMenu(wxWindow* parent, std::shared_ptr<pt::Cor
 
             for (auto torrent : selectedTorrents)
             {
-                // Written by the session as soon as libtorrent has put the
-                // file together (trackers, web seeds and piece layers included).
                 std::string fileName = torrent->Status().name + ".torrent";
                 torrent->ExportTorrentFile(outputDir / Utils::fromUtf8(fileName));
             }
@@ -320,7 +318,6 @@ TorrentContextMenu::TorrentContextMenu(wxWindow* parent, std::shared_ptr<pt::Cor
                 return;
             }
 
-            // handle others - i.e labels
             switch (evt.GetId())
             {
             case ptID_LABELS_NONE:

@@ -1,11 +1,3 @@
-# Embeds binary/text files into a generated C++ source so the same code path is
-# used on every platform (no dependency on Windows .rc resources).
-#
-#   niix_embed_resources(<output.cpp> NAME <dir-with-files>... )
-#
-# Usage from CMakeLists: see niix_embed_directory() below. This file is also run
-# in script mode (cmake -P) at build time so edits to resources are picked up.
-
 function(niix_embed_directory target out_cpp category dir pattern)
     file(GLOB _files CONFIGURE_DEPENDS "${dir}/${pattern}")
     list(SORT _files)
@@ -37,7 +29,6 @@ if(CMAKE_SCRIPT_MODE_FILE)
         file(READ "${_file}" _hex HEX)
         string(LENGTH "${_hex}" _hexlen)
         math(EXPR _size "${_hexlen} / 2")
-        # 0x00,0x01,... with a line break every 24 bytes
         string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
         string(REGEX REPLACE "((0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],)(0x[0-9a-f][0-9a-f],))" "\\1\n    " _bytes "${_bytes}")
         string(APPEND _body "    const unsigned char data_${_index}[] = {\n    ${_bytes}0x00\n    };\n")

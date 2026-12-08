@@ -5,16 +5,14 @@
 #include <wx/wx.h>
 #endif
 
-#include <wx/statusbr.h>
-
 #include <memory>
+
+#include <wx/statusbr.h>
 
 namespace pt
 {
 namespace UI
 {
-    // Owner-drawn on every platform (the native Windows status bar ignores
-    // the dark theme): muted text in fixed fields with hairline separators.
     class StatusBar : public wxStatusBar
     {
     public:

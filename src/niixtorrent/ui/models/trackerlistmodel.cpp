@@ -127,16 +127,11 @@ void TrackerListModel::Update(pt::BitTorrent::TorrentHandle* torrent)
 
     this->ItemsChanged(staticItems);
 
-    // loop through each tier (ie. skip the first three items which are static)
-
     for (auto tierIterator = m_items.begin() + 3; tierIterator != m_items.end();)
     {
         auto tier = (*tierIterator);
 
         wxDataViewItemArray deletedTrackers;
-
-        // loop through each tracker in this tier and remove the trackers which are not present in the
-        // new copy of trackers
 
         for (auto trackerIterator = tier->children.begin(); trackerIterator != tier->children.end();)
         {
@@ -164,7 +159,6 @@ void TrackerListModel::Update(pt::BitTorrent::TorrentHandle* torrent)
             wxDataViewItem(tier.get()),
             deletedTrackers);
 
-        // If the tier has no children left... Remove it
         if (tier->children.empty())
         {
             this->ItemDeleted(
@@ -179,11 +173,8 @@ void TrackerListModel::Update(pt::BitTorrent::TorrentHandle* torrent)
         }
     }
 
-    // Add or update new data
     for (auto iter = trackers.begin(); iter != trackers.end(); iter++)
     {
-        // Check if we have a tier for this item
-
         auto tierIter = std::find_if(
             m_items.begin(),
             m_items.end(),

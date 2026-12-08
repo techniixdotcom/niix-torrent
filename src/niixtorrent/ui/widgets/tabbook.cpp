@@ -1,10 +1,10 @@
 #include "tabbook.hpp"
 
-#include <wx/dcbuffer.h>
-#include <wx/graphics.h>
-
 #include <algorithm>
 #include <memory>
+
+#include <wx/dcbuffer.h>
+#include <wx/graphics.h>
 
 #include "../theme.hpp"
 
@@ -144,7 +144,6 @@ void TabBar::OnPaint(wxPaintEvent&)
 
     if (horizontal)
     {
-        // Thin pink edge under the strip, as on the niixaOS header.
         gc->SetBrush(wxBrush(Theme::AccentEdge()));
         gc->DrawRectangle(0, client.y - FromDIP(1), client.x, FromDIP(1));
     }
@@ -157,13 +156,11 @@ void TabBar::OnPaint(wxPaintEvent&)
         bool selected = static_cast<int>(i) == m_selection;
         bool hovered = static_cast<int>(i) == m_hover;
 
-        // Pills, inset from the tab's cell.
         wxRect r = tab.rect;
         if (horizontal) { r.Deflate(FromDIP(2), FromDIP(6)); r.y -= FromDIP(1); }
 
         if (selected)
         {
-            // Pink wash with a 1 px pink edge.
             gc->SetBrush(wxBrush(Theme::AccentTint()));
             gc->SetPen(wxPen(Theme::Blend(Theme::Accent(), background, 0.6), FromDIP(1)));
             gc->DrawRoundedRectangle(r.x + 0.5, r.y + 0.5, r.width - 1, r.height - 1, radius);

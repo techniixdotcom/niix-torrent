@@ -1,19 +1,16 @@
 #include "database.hpp"
 
-#include <algorithm>
-
 #include <wx/wxprec.h>
 #ifndef WX_PRECOMP
 #include <wx/wx.h>
 #endif
 
-#include <wx/stdpaths.h>
-
+#include <algorithm>
 #include <filesystem>
 #include <vector>
 
-#include <boost/log/trivial.hpp>
 #include <sqlite3.h>
+#include <wx/stdpaths.h>
 
 #ifdef _WIN32
 #include <Windows.h>
@@ -21,6 +18,7 @@
 
 #include "embeddedresources.hpp"
 #include "environment.hpp"
+#include "log.hpp"
 #include "utils.hpp"
 
 namespace fs = std::filesystem;
@@ -32,8 +30,6 @@ struct Migration
     std::string sql;
 };
 
-// Migrations are compiled into the executable (see cmake/EmbedResources.cmake)
-// and applied in file name order - the names start with a timestamp.
 static std::vector<Migration> LoadMigrations()
 {
     std::vector<Migration> migrations;
@@ -97,7 +93,7 @@ void Database::Statement::Bind(int idx, std::vector<char> const& value)
 
     if (res != SQLITE_OK)
     {
-        BOOST_LOG_TRIVIAL(error) << "Failed to bind argument: " << res;
+        LOG(error) << "Failed to bind argument: " << res;
     }
 }
 
@@ -108,7 +104,7 @@ bool Database::Statement::Execute()
     if (res != SQLITE_ROW && res != SQLITE_DONE)
     {
         const char* err = sqlite3_errmsg(sqlite3_db_handle(m_stmt));
-        BOOST_LOG_TRIVIAL(error) << "Failed to execute statement: " << err;
+        LOG(error) << "Failed to execute statement: " << err;
         return false;
     }
 
@@ -167,11 +163,11 @@ Database::Database(std::shared_ptr<pt::Core::Environment> env)
     std::error_code ec;
     fs::create_directories(dbFile.parent_path(), ec);
 
-    BOOST_LOG_TRIVIAL(info) << "Loading NiiX Torrent database from " << convertedPath;
+    LOG(info) << "Loading NiiX Torrent database from " << convertedPath;
 
     if (sqlite3_open(convertedPath.c_str(), &m_db) != SQLITE_OK)
     {
-        BOOST_LOG_TRIVIAL(error) << "Failed to open database: " << sqlite3_errmsg(m_db);
+        LOG(error) << "Failed to open database: " << sqlite3_errmsg(m_db);
     }
 
     Execute("PRAGMA foreign_keys = ON;");
@@ -210,7 +206,6 @@ void Database::Execute(std::string const& sql)
 
 bool Database::Migrate()
 {
-    // create migration_history table
     const char* migrationHistory = "create table if not exists migration_history ("
             "id integer primary key,"
             "name text not null unique"
@@ -220,7 +215,7 @@ bool Database::Migrate()
 
     std::vector<Migration> migrations = LoadMigrations();
 
-    BOOST_LOG_TRIVIAL(info) << "Found " << migrations.size() << " migrations";
+    LOG(info) << "Found " << migrations.size() << " migrations";
 
     Execute("BEGIN TRANSACTION;");
 
@@ -234,7 +229,6 @@ bool Database::Migrate()
         const char* sql = m.sql.c_str();
         sqlite3_stmt* statement = nullptr;
 
-        // Use raw sqlite code here to support multiple statements in one migration.
         do {
             if (sqlite3_prepare_v2(
                 m_db,
@@ -243,7 +237,7 @@ bool Database::Migrate()
                 &statement,
                 &sql) != SQLITE_OK)
             {
-                BOOST_LOG_TRIVIAL(error) << "Failed to prepare migration " << m.name << " (" << sqlite3_errmsg(m_db) << ")";
+                LOG(error) << "Failed to prepare migration " << m.name << " (" << sqlite3_errmsg(m_db) << ")";
                 return false;
             }
 
@@ -256,7 +250,7 @@ bool Database::Migrate()
 
             if (stepResult != SQLITE_OK && stepResult != SQLITE_DONE)
             {
-                BOOST_LOG_TRIVIAL(error) << "Failed to step/execute migration " << m.name << " (" << sqlite3_errmsg(m_db) << ")";
+                LOG(error) << "Failed to step/execute migration " << m.name << " (" << sqlite3_errmsg(m_db) << ")";
                 return false;
             }
 
@@ -267,7 +261,7 @@ bool Database::Migrate()
         stmt->Bind(1, m.name.c_str());
         stmt->Execute();
 
-        BOOST_LOG_TRIVIAL(info) << "Migration " << m.name << " applied";
+        LOG(info) << "Migration " << m.name << " applied";
     }
 
     Execute("COMMIT;");
@@ -282,7 +276,7 @@ std::shared_ptr<Database::Statement> Database::CreateStatement(std::string const
     if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) == SQLITE_ERROR)
     {
         const char* err = sqlite3_errmsg(m_db);
-        BOOST_LOG_TRIVIAL(error) << "failed to execute SQL statement: " << err;
+        LOG(error) << "failed to execute SQL statement: " << err;
         throw std::runtime_error(err);
     }
 
@@ -303,7 +297,6 @@ void Database::GetKnownFolderPath(sqlite3_context* ctx, int argc, sqlite3_value*
         return;
     }
 
-    // The user's Downloads folder (xdg-user-dirs on Linux).
     wxString downloads = wxStandardPaths::Get().GetUserDir(wxStandardPaths::Dir_Downloads);
 
     if (!downloads.empty())
@@ -315,8 +308,6 @@ void Database::GetKnownFolderPath(sqlite3_context* ctx, int argc, sqlite3_value*
 
 void Database::GetUserDefaultUILanguage(sqlite3_context* ctx, int, sqlite3_value**)
 {
-    // Only used by an early migration to seed the (long since replaced)
-    // numeric language_id setting.
 #ifdef _WIN32
     sqlite3_result_int(ctx, static_cast<int>(::GetUserDefaultUILanguage()));
 #else
@@ -326,10 +317,6 @@ void Database::GetUserDefaultUILanguage(sqlite3_context* ctx, int, sqlite3_value
 
 bool Database::MigrationExists(std::string const& name)
 {
-    // Case-insensitive on purpose: releases before 2.0 embedded the migrations
-    // as Windows resources, whose names the resource compiler stores in upper
-    // case ("20181208115043_CREATE_SETTING_TABLE"). Databases created by those
-    // versions must still be recognised as migrated.
     auto stmt = CreateStatement("select count(*) from migration_history where name = ? collate nocase");
     stmt->Bind(1, name.c_str());
     stmt->Execute();

@@ -53,7 +53,6 @@ AddTrackerDialog::AddTrackerDialog(wxWindow* parent, wxWindowID id)
                         || d.substr(0, colIdx) == "https"
                         || d.substr(0, colIdx) == "udp");
 
-
                 if (maybeUrl)
                 {
                     m_url->SetValue(d);

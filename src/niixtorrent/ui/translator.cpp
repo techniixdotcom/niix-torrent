@@ -1,31 +1,58 @@
 #include "translator.hpp"
 
-#include <wx/wxprec.h>
-#ifndef WX_PRECOMP
-#include <wx/wx.h>
-#endif
+#include <algorithm>
+#include <cstring>
 
+#include <nlohmann/json.hpp>
 #include <wx/intl.h>
 #include <wx/uilocale.h>
-
-#include <algorithm>
 
 #ifdef _WIN32
 #include <Windows.h>
 #endif
 
-#include <boost/log/trivial.hpp>
-#include <nlohmann/json.hpp>
-#include <sqlite3.h>
-
+#include "../core/embeddedresources.hpp"
+#include "../core/log.hpp"
 #include "../core/utils.hpp"
 
-using json = nlohmann::json;
 using pt::UI::Translator;
 
-Translator::Translator()
-    : m_selectedLocale("en")
+namespace
 {
+    const char* FallbackLocale = "en-US";
+
+    pt::Core::EmbeddedResource const* Find(std::string const& locale)
+    {
+        for (auto res = pt::Core::EmbeddedLanguages(); res->name != nullptr; ++res)
+        {
+            if (locale == res->name) { return res; }
+        }
+        return nullptr;
+    }
+
+    std::wstring DisplayName(std::string const& locale)
+    {
+        wxString tag = wxString::FromUTF8(locale);
+        wxString name;
+
+#ifdef _WIN32
+        wchar_t buffer[256] = { 0 };
+        if (GetLocaleInfoEx(tag.wc_str(), LOCALE_SLOCALIZEDLANGUAGENAME, buffer, 256) > 0)
+        {
+            name = buffer;
+        }
+#endif
+
+        if (name.empty())
+        {
+            if (const wxLanguageInfo* info = wxUILocale::FindLanguageInfo(wxLocaleIdent::FromTag(tag)))
+            {
+                name = info->DescriptionNative.empty() ? info->Description : info->DescriptionNative;
+            }
+        }
+
+        return (name.empty() ? tag : name).ToStdWstring();
+    }
 }
 
 Translator& Translator::GetInstance()
@@ -34,190 +61,88 @@ Translator& Translator::GetInstance()
     return translator;
 }
 
-std::string Translator::GetLocale()
+std::string Translator::GetLocale() const
 {
-    return m_selectedLocale;
+    return m_locale;
 }
 
-void Translator::LoadDatabase(std::filesystem::path const& filePath)
-{
-    std::string convertedPath = Utils::toUtf8(filePath);
-
-    BOOST_LOG_TRIVIAL(info) << "Loading translations from " << convertedPath;
-
-    sqlite3* db = nullptr;
-
-    if (sqlite3_open_v2(convertedPath.c_str(), &db, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK)
-    {
-        BOOST_LOG_TRIVIAL(error) << "Failed to load translations database";
-        return;
-    }
-
-    sqlite3_exec(
-        db,
-        "SELECT locale, key, value FROM translations ORDER BY locale, key ASC",
-        &Translator::LoadDatabaseCallback,
-        this,
-        nullptr);
-
-    sqlite3_close(db);
-}
-
-// "Deutsch (Deutschland)", "English (United States)", ... in the user's
-// language where the platform knows it, otherwise the locale tag itself.
-static std::wstring LocaleDisplayName(std::string const& locale)
-{
-    wxString tag = wxString::FromUTF8(locale);
-    wxString name;
-
-#ifdef _WIN32
-    wchar_t buffer[256] = { 0 };
-
-    if (GetLocaleInfoEx(tag.wc_str(), LOCALE_SLOCALIZEDLANGUAGENAME, buffer, 256) > 0)
-    {
-        name = buffer;
-    }
-#endif
-
-    if (name.empty())
-    {
-        wxString canonical = tag;
-        canonical.Replace("-", "_");
-
-        if (const wxLanguageInfo* info = wxUILocale::FindLanguageInfo(wxLocaleIdent::FromTag(tag)))
-        {
-            name = info->DescriptionNative.empty() ? info->Description : info->DescriptionNative;
-        }
-        else if (const wxLanguageInfo* fallback = wxLocale::FindLanguageInfo(canonical))
-        {
-            name = fallback->DescriptionNative.empty() ? fallback->Description : fallback->DescriptionNative;
-        }
-    }
-
-    if (name.empty())
-    {
-        BOOST_LOG_TRIVIAL(warning) << "No display name known for locale " << locale;
-        name = tag;
-    }
-
-    return name.ToStdWstring();
-}
-
-int Translator::LoadDatabaseCallback(void* user, int, char** data, char**)
-{
-    Translator* tr = static_cast<Translator*>(user);
-
-    std::string loc = data[0];
-    std::string key = data[1];
-    std::wstring val = Utils::toStdWString(data[2]);
-    if (tr->m_languages.find(loc) == tr->m_languages.end())
-    {
-        Language l;
-        l.locale = loc;
-        l.name = LocaleDisplayName(loc);
-
-        tr->m_languages.insert({ loc, l });
-    }
-
-    tr->m_languages.at(loc).translations.insert({ key, val });
-
-    return SQLITE_OK;
-}
-
-std::vector<Translator::Language> Translator::Languages()
+std::vector<Translator::Language> Translator::Languages() const
 {
     std::vector<Language> result;
 
-    for (auto& p : m_languages)
+    for (auto res = Core::EmbeddedLanguages(); res->name != nullptr; ++res)
     {
-        result.push_back(p.second);
+        result.push_back({ res->name, DisplayName(res->name) });
     }
 
-    std::sort(
-        result.begin(),
-        result.end(),
-        [](Language const& lhs, Language const& rhs)
-        {
-            return lhs.name < rhs.name;
-        });
+    std::sort(result.begin(), result.end(), [](Language const& lhs, Language const& rhs) { return lhs.name < rhs.name; });
 
     return result;
 }
 
-std::wstring Translator::Translate(std::string const& key)
+Translator::Strings Translator::Load(std::string const& locale)
 {
-    // Try to find the language we have selected
-    auto lang = m_languages.find(m_selectedLocale);
+    Strings strings;
+    auto res = Find(locale);
 
-    // Didn't find our selected language, try with 'en' instead
-    if (lang == m_languages.end()) { lang = m_languages.find("en-US"); }
+    if (res == nullptr) { return strings; }
 
-    // Didn't find 'en', return the key
-    if (lang == m_languages.end())
+    try
     {
-        return Utils::toStdWString(key);
+        auto json = nlohmann::json::parse(res->data, res->data + res->size);
+
+        for (auto const& [key, value] : json.items())
+        {
+            strings.emplace(key, Utils::toStdWString(value.get<std::string>()));
+        }
+    }
+    catch (std::exception const& ex)
+    {
+        LOG(error) << "Failed to load translations for " << locale << ": " << ex.what();
     }
 
-    auto translation = lang->second.translations.find(key);
-
-    if (translation == lang->second.translations.end())
-    {
-        auto en = lang = m_languages.find("en-US");
-        if (en == m_languages.end())
-        {
-            return Utils::toStdWString(key);
-        }
-
-        auto enTranslation = en->second.translations.find(key);
-
-        if (enTranslation != en->second.translations.end())
-        {
-            return enTranslation->second;
-        }
-
-        return Utils::toStdWString(key);
-    }
-
-    return translation->second;
+    return strings;
 }
 
 void Translator::SetLocale(std::string const& locale)
 {
-    // a locale can be en-SV (english language but swedish format on dates etc)
-    // in this case, we want to use the 'en' translations. check if we have an
-    // exact match, otherwise remove the -SV part and check again
+    std::string selected = FallbackLocale;
 
-    if (m_languages.find(locale) == m_languages.end())
+    if (Find(locale) != nullptr)
     {
-        std::string tmpLocale = locale;
-
-        if (locale.find_first_of('-') != std::string::npos)
-        {
-            tmpLocale = locale.substr(0, locale.find_first_of('-'));
-        }
-
-        if (m_languages.find(tmpLocale) != m_languages.end())
-        {
-            BOOST_LOG_TRIVIAL(info) << "Adjusting locale from " << locale << " to " << tmpLocale << " in order to match available language";
-            m_selectedLocale = tmpLocale;
-        }
-        else
-        {
-            // loop through and see if we have other locales which might match. take first
-            for (auto const& lang : m_languages)
-            {
-                if (lang.first.size() >= tmpLocale.size()
-                    && lang.first.substr(0, tmpLocale.size()) == tmpLocale)
-                {
-                    // we found a match on language with a different culture... use it
-                    BOOST_LOG_TRIVIAL(info) << "Adjusting locale from " << locale << " to " << lang.first << " after substring matching";
-                    m_selectedLocale = lang.first;
-                }
-            }
-        }
+        selected = locale;
     }
     else
     {
-        m_selectedLocale = locale;
+        std::string language = locale.substr(0, locale.find('-'));
+
+        if (Find(language) != nullptr)
+        {
+            selected = language;
+        }
+        else
+        {
+            for (auto res = Core::EmbeddedLanguages(); res->name != nullptr; ++res)
+            {
+                if (std::strncmp(res->name, language.c_str(), language.size()) == 0)
+                {
+                    selected = res->name;
+                    break;
+                }
+            }
+        }
+
+        LOG(info) << "Adjusting locale from " << locale << " to " << selected << " in order to match available language";
     }
+
+    m_locale = selected;
+    m_strings = Load(selected);
+    m_fallback = selected == FallbackLocale ? Strings() : Load(FallbackLocale);
+}
+
+std::wstring Translator::Translate(std::string const& key) const
+{
+    if (auto it = m_strings.find(key); it != m_strings.end()) { return it->second; }
+    if (auto it = m_fallback.find(key); it != m_fallback.end()) { return it->second; }
+    return Utils::toStdWString(key);
 }

@@ -32,7 +32,6 @@ namespace Dialogs
             ptID_BTN_BROWSE_FILE = wxID_HIGHEST + 1,
             ptID_BTN_BROWSE_DIR,
             ptID_BTN_CREATE_TORRENT,
-            ptID_CHK_COMPAT_MODE,
             ptID_TXT_PATH
         };
 

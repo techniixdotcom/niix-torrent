@@ -5,27 +5,19 @@
 #include <wx/wx.h>
 #endif
 
-#include <wx/simplebook.h>
-
 #include <vector>
+
+#include <wx/simplebook.h>
 
 namespace pt::UI::Widgets
 {
-    // An owner-drawn tab strip. It looks the same on every platform and in
-    // both themes, unlike the native notebook, whose dark mode rendering on
-    // Windows does not match the rest of the window.
-    //
-    //   Horizontal: labels in a row, the active one underlined in the accent
-    //               colour (details pane, dialogs).
-    //   Vertical:   a navigation list, the active entry filled and marked
-    //               with an accent bar (Preferences).
     class TabBar : public wxControl
     {
     public:
         TabBar(wxWindow* parent, wxWindowID id, wxOrientation orientation = wxHORIZONTAL);
 
         int AddTab(wxString const& label);
-        void SetSelection(int index);   // sends no event
+        void SetSelection(int index);
         int GetSelection() const { return m_selection; }
         size_t GetTabCount() const { return m_tabs.size(); }
 
@@ -42,7 +34,7 @@ namespace pt::UI::Widgets
 
         void LayoutTabs();
         int HitTest(wxPoint const& pt) const;
-        void Select(int index); // with event
+        void Select(int index);
 
         void OnPaint(wxPaintEvent&);
         void OnSize(wxSizeEvent&);
@@ -58,8 +50,6 @@ namespace pt::UI::Widgets
         int m_hover;
     };
 
-    // A TabBar on top of a wxSimplebook. Pages must be created with
-    // GetPageParent() as their parent.
     class TabBook : public wxPanel
     {
     public:

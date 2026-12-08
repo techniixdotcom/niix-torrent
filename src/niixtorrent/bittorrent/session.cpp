@@ -3,8 +3,11 @@
 #include <filesystem>
 #include <fstream>
 #include <queue>
+#include <regex>
+#include <sstream>
+#include <thread>
 
-#include <boost/log/trivial.hpp>
+#include <fmt/format.h>
 #include <libtorrent/add_torrent_params.hpp>
 #include <libtorrent/alert_types.hpp>
 #include <libtorrent/entry.hpp>
@@ -23,19 +26,15 @@
 #include <wx/wfstream.h>
 #include <wx/zipstrm.h>
 
-#include <regex>
-#include <sstream>
-#include <thread>
-
+#include "../buildinfo.hpp"
 #include "../core/configuration.hpp"
 #include "../core/database.hpp"
 #include "../core/environment.hpp"
+#include "../core/log.hpp"
 #include "../core/utils.hpp"
-#include "../buildinfo.hpp"
 #include "addparams.hpp"
-#include "semver.hpp"
+#include "magneturi.hpp"
 #include "sessionstatistics.hpp"
-#include "ltcompat.hpp"
 #include "torrenthandle.hpp"
 #include "torrentstatistics.hpp"
 #include "torrentstatus.hpp"
@@ -86,7 +85,7 @@ static lt::session_params getSessionParams(std::shared_ptr<pt::Core::Database> d
 
         if (ec)
         {
-            BOOST_LOG_TRIVIAL(warning) << "Failed to decode session state: " << ec;
+            LOG(warning) << "Failed to decode session state: " << ec;
         }
         else
         {
@@ -100,7 +99,10 @@ static lt::session_params getSessionParams(std::shared_ptr<pt::Core::Database> d
 static lt::settings_pack getSettingsPack(std::shared_ptr<pt::Core::Configuration> cfg)
 {
     lt::settings_pack settings;
-    settings.set_int(lt::settings_pack::alert_mask, lt::alert::all_categories);
+    settings.set_int(lt::settings_pack::alert_mask,
+        lt::alert_category::error | lt::alert_category::status | lt::alert_category::storage);
+    settings.set_int(lt::settings_pack::aio_threads, 4);
+    settings.set_int(lt::settings_pack::max_queued_disk_bytes, 32 * 1024 * 1024);
 
     std::stringstream dhtNodes;
     std::stringstream ifaces;
@@ -198,7 +200,7 @@ static lt::settings_pack getSettingsPack(std::shared_ptr<pt::Core::Configuration
     settings.set_bool(lt::settings_pack::use_parole_mode, cfg->Get<bool>("libtorrent.use_parole_mode").value());
     settings.set_int(lt::settings_pack::whole_pieces_threshold, cfg->Get<int>("libtorrent.whole_pieces_threshold").value());
 
-    // Tracker things
+    // Trackers
     settings.set_bool(lt::settings_pack::announce_to_all_tiers, cfg->Get<bool>("libtorrent.announce_to_all_tiers").value());
     settings.set_bool(lt::settings_pack::announce_to_all_trackers, cfg->Get<bool>("libtorrent.announce_to_all_trackers").value());
 
@@ -228,17 +230,9 @@ static lt::settings_pack getSettingsPack(std::shared_ptr<pt::Core::Configuration
         ? cfg->Get<int>("libtorrent.upload_rate_limit").value() * 1024
         : 0);
 
-    // Calculate user agent
-    std::stringstream user_agent;
-    user_agent << "NiiXTorrent/" << pt::BuildInfo::version();
-
-    // Calculate peer id
-    semver::version v(pt::BuildInfo::version());
-    std::stringstream peer_id;
-    peer_id << "-NX" << v.getMajor() << std::setfill('0') << std::setw(2) << v.getMinor() << v.getPatch() << "-";
-
-    settings.set_str(lt::settings_pack::user_agent, user_agent.str());
-    settings.set_str(lt::settings_pack::peer_fingerprint, peer_id.str());
+    settings.set_str(lt::settings_pack::user_agent, fmt::format("NiiXTorrent/{}", pt::BuildInfo::version()));
+    settings.set_str(lt::settings_pack::peer_fingerprint, fmt::format("-NX{}{:02}{}-",
+        pt::BuildInfo::versionMajor(), pt::BuildInfo::versionMinor(), pt::BuildInfo::versionPatch()));
 
     // Proxy settings
     auto proxyType = static_cast<pt::Core::Configuration::ConnectionProxyType>(cfg->Get<int>("libtorrent.proxy_type").value());
@@ -260,8 +254,6 @@ static lt::settings_pack getSettingsPack(std::shared_ptr<pt::Core::Configuration
 
 bool ParseIPv4Address(std::string const& input, lt::address& output)
 {
-    // make 001.002.123.020 -> 1.2.123.20
-
     try
     {
         boost::asio::ip::address_v4::bytes_type bytes;
@@ -288,7 +280,7 @@ bool ParseIPv4Address(std::string const& input, lt::address& output)
     }
     catch (std::exception const& ex)
     {
-        BOOST_LOG_TRIVIAL(error) << "Failed to parse IPv4 address from string " << input << ": " << ex.what();
+        LOG(error) << "Failed to parse IPv4 address from string " << input << ": " << ex.what();
     }
 
     return false;
@@ -298,8 +290,8 @@ Session::Session(wxEvtHandler* parent, std::shared_ptr<pt::Core::Database> db, s
     : m_parent(parent),
     m_timer(new wxTimer(this, ptID_TIMER_SESSION)),
     m_resumeDataTimer(new wxTimer(this, ptID_TIMER_RESUME_DATA)),
-    m_cfg(cfg),
     m_db(db),
+    m_cfg(cfg),
     m_env(env)
 {
     lt::ip_filter ipf;
@@ -310,7 +302,7 @@ Session::Session(wxEvtHandler* parent, std::shared_ptr<pt::Core::Database> db, s
 
         if (filePath.value().size() > 0)
         {
-            BOOST_LOG_TRIVIAL(info) << "Blocking all connections and dispatching thread to build IP filter";
+            LOG(info) << "Blocking all connections and dispatching thread to build IP filter";
 
             ipf.add_rule(
                 boost::asio::ip::make_address_v4("0.0.0.0"),
@@ -368,7 +360,7 @@ Session::Session(wxEvtHandler* parent, std::shared_ptr<pt::Core::Database> db, s
         {
             lt::ip_filter ipf = evt.GetPayload<lt::ip_filter>();
             m_session->set_ip_filter(ipf);
-            BOOST_LOG_TRIVIAL(info) << "IP filter applied";
+            LOG(info) << "IP filter applied";
         });
 
     this->Bind(wxEVT_TIMER, &Session::OnSaveResumeDataTimer, this, ptID_TIMER_RESUME_DATA);
@@ -388,23 +380,19 @@ Session::~Session()
 
 void Session::AddMetadataSearch(std::vector<libtorrent::info_hash_t> const& hashes)
 {
-    // To do a metadata search (ie. find a torrent file based on its info hash)
-    // we add the torrent with just the info_hash and save_path set, and then
-    // track it in our alert loop.
-
     fs::path tmp = fs::temp_directory_path();
 
     for (lt::info_hash_t const& hash : hashes)
     {
         if (m_torrents.find(hash) != m_torrents.end())
         {
-            BOOST_LOG_TRIVIAL(warning) << "Cannot search for torrent - already in session";
+            LOG(warning) << "Cannot search for torrent - already in session";
             continue;
         }
 
         if (IsSearching(hash))
         {
-            BOOST_LOG_TRIVIAL(warning) << "Already searching for info hash '" << str(hash) << "'";
+            LOG(warning) << "Already searching for info hash '" << str(hash) << "'";
             continue;
         }
 
@@ -418,8 +406,6 @@ void Session::AddMetadataSearch(std::vector<libtorrent::info_hash_t> const& hash
         params.info_hashes = hash;
         params.save_path = Utils::toUtf8(tmp);
 
-        // Track this info hash internally to make sure
-        // we do not emit any events for it.
         m_metadataSearches.insert({ hash, lt::torrent_handle() });
 
         m_session->async_add_torrent(params);
@@ -428,9 +414,6 @@ void Session::AddMetadataSearch(std::vector<libtorrent::info_hash_t> const& hash
 
 void Session::AddTorrent(lt::add_torrent_params const& params)
 {
-    // If we are searching for metadata for this torrent, stop
-    // that search and add this one instead.
-
     lt::info_hash_t res;
     if (IsSearching(params.info_hashes, res)
         && m_metadataRemoving.count(res) == 0)
@@ -447,8 +430,6 @@ void Session::AddTorrent(lt::add_torrent_params const& params)
 
 void Session::RememberComment(lt::add_torrent_params const& params)
 {
-    // libtorrent 2.1 keeps the comment outside torrent_info and does not hand
-    // it back in add_torrent_alert, so note it until the torrent shows up.
     if (params.comment.empty()) { return; }
 
     lt::info_hash_t hash = params.ti ? params.ti->info_hashes() : params.info_hashes;
@@ -496,8 +477,6 @@ void Session::ReloadSettings()
     lt::settings_pack settings = getSettingsPack(m_cfg);
     m_session->apply_settings(settings);
 
-    // loop through and remove torrents which labels
-    // are not existent any more
     auto labels = m_cfg->GetLabels();
 
     std::vector<TorrentHandle*> updated;
@@ -531,8 +510,6 @@ void Session::ReloadSettings()
         m_resumeDataTimer->Start(
             saveInterval.value_or(300) * 1000);
     }
-
-    // reload ipfilters
 }
 
 void Session::OnAlert()
@@ -550,24 +527,20 @@ void Session::OnAlert()
 
             if (ata->error)
             {
-                BOOST_LOG_TRIVIAL(error) << "Failed to add torrent to session: " << ata->error;
+                LOG(error) << "Failed to add torrent to session: " << ata->error;
                 continue;
             }
 
             if (IsSearching(ata->handle.info_hashes()))
             {
-                // Part of a metadata search - update the metadata search map
-                // with the new handle, then ignore it.
                 UpdateMetadataHandle(ata->handle.info_hashes(), ata->handle);
                 continue;
             }
 
-            // At this point, decide whether this is a new torrent or an existing one. Check the torrent table.
             std::string infoHash = str(ata->handle.info_hashes());
 
             TorrentHandle* handle = new TorrentHandle(this, ata->handle);
 
-            // The comment the torrent was added (or resumed) with, for the details pane.
             if (auto comment = m_comments.find(ata->handle.info_hashes()); comment != m_comments.end())
             {
                 handle->m_comment = comment->second;
@@ -585,7 +558,6 @@ void Session::OnAlert()
 
             if (stmt->Read() && stmt->GetInt(0) == 0)
             {
-                // torrent was not in session before, so insert it
                 lt::torrent_status ts = ata->handle.status();
 
                 stmt = m_db->CreateStatement("INSERT INTO torrent (info_hash, queue_position, label_id) VALUES ($1, $2, $3)");
@@ -594,13 +566,11 @@ void Session::OnAlert()
                 stmt->Bind(3, (add && add->labelId > 0) ? std::optional(add->labelId) : std::nullopt);
                 stmt->Execute();
 
-                // at this point, trigger a save_resume_data for it
                 ata->handle.save_resume_data(
                     lt::torrent_handle::flush_disk_cache
                     | lt::torrent_handle::save_info_dict);
             }
 
-            // Announce it to the world
             wxCommandEvent torrentAdded(ptEVT_TORRENT_ADDED);
             torrentAdded.SetClientData(handle);
             wxPostEvent(m_parent, torrentAdded);
@@ -623,13 +593,13 @@ void Session::OnAlert()
 
         case lt::listen_failed_alert::alert_type:
         {
-            BOOST_LOG_TRIVIAL(warning) << alert->message();
+            LOG(warning) << alert->message();
             break;
         }
 
         case lt::listen_succeeded_alert::alert_type:
         {
-            BOOST_LOG_TRIVIAL(info) << alert->message();
+            LOG(info) << alert->message();
             break;
         }
 
@@ -642,8 +612,6 @@ void Session::OnAlert()
             if (IsSearching(infoHash, res)
                 && m_metadataRemoving.count(res) == 0)
             {
-                // The dialogs keep the metadata alive after the temporary
-                // torrent is removed below.
                 std::shared_ptr<const lt::torrent_info> ti = mra->handle.torrent_file();
 
                 MetadataFoundEvent evt(ptEVT_TORRENT_METADATA_FOUND);
@@ -672,7 +640,6 @@ void Session::OnAlert()
             lt::save_resume_data_alert* srda = lt::alert_cast<lt::save_resume_data_alert>(alert);
             std::vector<char> buffer = lt::write_resume_data_buf(srda->params);
 
-            // A .torrent export was requested for this torrent (see ExportTorrentFile).
             WritePendingExports(srda->handle.info_hashes(), srda->params);
 
             {
@@ -684,7 +651,6 @@ void Session::OnAlert()
             }
 
             {
-                // at this stage we can remove the magnet link
                 auto stmt = m_db->CreateStatement("DELETE FROM torrent_magnet_uri  WHERE info_hash = ?;");
                 stmt->Bind(1, str(srda->handle.info_hashes()));
                 stmt->Execute();
@@ -718,7 +684,7 @@ void Session::OnAlert()
             lt::state_update_alert* sua = lt::alert_cast<lt::state_update_alert>(alert);
 
             std::vector<TorrentHandle*> handles;
-            TorrentStatistics stats = { 0 };
+            TorrentStatistics stats = {};
 
             for (lt::torrent_status const& status : sua->status)
             {
@@ -757,7 +723,7 @@ void Session::OnAlert()
         case lt::storage_moved_failed_alert::alert_type:
         {
             lt::storage_moved_failed_alert* smfa = lt::alert_cast<lt::storage_moved_failed_alert>(alert);
-            BOOST_LOG_TRIVIAL(error) << "Error when moving torrent storage: " << smfa->error;
+            LOG(error) << "Error when moving torrent storage: " << smfa->error;
             break;
         }
 
@@ -778,7 +744,7 @@ void Session::OnAlert()
 
         case lt::torrent_error_alert::alert_type:
         {
-            BOOST_LOG_TRIVIAL(error) << "Torrent error: " << alert->message();
+            LOG(error) << "Torrent error: " << alert->message();
             break;
         }
 
@@ -786,10 +752,6 @@ void Session::OnAlert()
         {
             lt::torrent_finished_alert* tfa = lt::alert_cast<lt::torrent_finished_alert>(alert);
             lt::torrent_status const& ts = tfa->handle.status();
-
-            // Only move from completed path if we have downloaded any payload
-            // bytes, otherwise it's most likely a newly added torrent which we
-            // had already downloaded.
 
             if (ts.total_payload_download <= 0)
             {
@@ -859,7 +821,6 @@ void Session::OnAlert()
                 stmt->Execute();
             }
 
-            // TODO: check if corrrect
             delete handle;
 
             break;
@@ -870,7 +831,6 @@ void Session::OnAlert()
 
 void Session::OnSaveResumeDataTimer(wxTimerEvent&)
 {
-    // save resume data for all torrents which need it
     int saved = 0;
 
     for (auto const& [hash, torrent] : m_torrents)
@@ -886,7 +846,7 @@ void Session::OnSaveResumeDataTimer(wxTimerEvent&)
         }
     }
 
-    BOOST_LOG_TRIVIAL(info) << saved << " torrent(s) needed to save resume data";
+    LOG(info) << saved << " torrent(s) needed to save resume data";
 }
 
 bool Session::IsSearching(lt::info_hash_t hash)
@@ -897,11 +857,6 @@ bool Session::IsSearching(lt::info_hash_t hash)
 
 bool Session::IsSearching(lt::info_hash_t hash, lt::info_hash_t& result)
 {
-    // Check if this torrent is part of a metadata search.
-    // Compare either v1 or v2 hash since hybrid torrents
-    // can be added with a v1 info hash and then get a v1+v2 hash
-    // and vice versa
-
     lt::info_hash_t v1(hash.v1);
     lt::info_hash_t v2(hash.v2);
 
@@ -928,11 +883,7 @@ bool Session::IsSearching(lt::info_hash_t hash, lt::info_hash_t& result)
 
 void Session::LoadIPFilter(std::string const& path)
 {
-    // This function might be running in another thread. Be careful
-    // not to use any instances etc. Only communicate with the class
-    // through wxPostEvent
-
-    BOOST_LOG_TRIVIAL(info) << "Loading IP filter from " << path.c_str();
+    LOG(info) << "Loading IP filter from " << path.c_str();
 
     wxFileInputStream fileStream(path);
     wxZipInputStream zipStream(fileStream);
@@ -982,7 +933,7 @@ void Session::LoadIPFilter(std::string const& path)
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(end - begin).count();
 
-    BOOST_LOG_TRIVIAL(info) << "Loaded " << rules << " IP filter rule(s) in " << duration << " seconds";
+    LOG(info) << "Loaded " << rules << " IP filter rule(s) in " << duration << " seconds";
 
     auto evt = new wxThreadEvent(ptEVT_IPFILTER_UPDATED);
     evt->SetPayload(ipf);
@@ -1010,7 +961,6 @@ void Session::LoadTorrents()
 
         lt::add_torrent_params params;
 
-        // Always parse magnet uri if it is not empty
         if (!magnet_uri.empty() && !save_path.empty())
         {
             params = lt::parse_magnet_uri(magnet_uri);
@@ -1024,7 +974,7 @@ void Session::LoadTorrents()
 
             if (ec)
             {
-                BOOST_LOG_TRIVIAL(warning) << "Failed to decode resume data: " << ec;
+                LOG(warning) << "Failed to decode resume data: " << ec;
                 continue;
             }
 
@@ -1032,7 +982,7 @@ void Session::LoadTorrents()
 
             if (ec)
             {
-                BOOST_LOG_TRIVIAL(warning) << "Failed to read resume data: " << ec;
+                LOG(warning) << "Failed to read resume data: " << ec;
                 continue;
             }
         }
@@ -1054,7 +1004,7 @@ void Session::PauseAfterRecheck(pt::BitTorrent::TorrentHandle* th)
 {
     if (m_pauseAfterRecheck.find(th->InfoHash()) != m_pauseAfterRecheck.end())
     {
-        BOOST_LOG_TRIVIAL(warning) << "Torrent already rechecking (" << th->InfoHash().v1.data() << ")";
+        LOG(warning) << "Torrent already rechecking (" << th->InfoHash().v1.data() << ")";
         return;
     }
 
@@ -1071,7 +1021,6 @@ void Session::SaveState()
     stmt->Bind(1, stateBuffer);
     stmt->Execute();
 
-    // Keep only the five last states
     m_db->Execute("DELETE FROM session_state WHERE id NOT IN (SELECT id FROM session_state ORDER BY timestamp DESC LIMIT 5)");
 }
 
@@ -1079,12 +1028,10 @@ void Session::SaveTorrents()
 {
     m_session->pause();
 
-    // Save each torrents resume data
     int numOutstandingResumeData = 0;
     int numPaused = 0;
     int numFailed = 0;
 
-    // Save all torrents not part of a metadata search
     auto temp = m_session->get_torrent_status(
         [this](const lt::torrent_status& st)
         {
@@ -1107,14 +1054,13 @@ void Session::SaveTorrents()
         ++numOutstandingResumeData;
     }
 
-    // Save all torrents without metadata
     auto missingMeta = m_session->get_torrent_status(
         [this](const lt::torrent_status& st)
         {
             return !st.has_metadata;
         });
 
-    BOOST_LOG_TRIVIAL(info) << "Saving data for " << missingMeta.size() + numOutstandingResumeData << " torrent(s)";
+    LOG(info) << "Saving data for " << missingMeta.size() + numOutstandingResumeData << " torrent(s)";
 
     for (lt::torrent_status& st : missingMeta)
     {
@@ -1134,8 +1080,6 @@ void Session::SaveTorrents()
 
     while (numOutstandingResumeData > 0)
     {
-        // Returns a pointer in libtorrent builds with the deprecated API and
-        // a bool otherwise; both convert to "an alert is pending".
         if (!m_session->wait_for_alert(lt::seconds(10))) { continue; }
 
         std::vector<lt::alert*> alerts;
@@ -1186,12 +1130,10 @@ void Session::ExportTorrentFile(TorrentHandle* torrent, std::filesystem::path co
 
     if (!handle.is_valid() || !handle.status().has_metadata)
     {
-        BOOST_LOG_TRIVIAL(warning) << "Cannot export a torrent without metadata";
+        LOG(warning) << "Cannot export a torrent without metadata";
         return;
     }
 
-    // The complete torrent file (info section, trackers, web seeds and v2
-    // piece layers) is delivered with the resume data.
     m_pendingExports.insert({ handle.info_hashes(), destination });
     handle.save_resume_data(lt::torrent_handle::save_info_dict);
 }
@@ -1212,13 +1154,13 @@ void Session::WritePendingExports(lt::info_hash_t const& hash, lt::add_torrent_p
             std::ofstream out(it->second, std::ios::binary | std::ios::trunc);
             out.write(buffer.data(), static_cast<std::streamsize>(buffer.size()));
 
-            if (out) { BOOST_LOG_TRIVIAL(info) << "Exported torrent file to " << it->second; }
-            else { BOOST_LOG_TRIVIAL(error) << "Could not write " << it->second; }
+            if (out) { LOG(info) << "Exported torrent file to " << it->second; }
+            else { LOG(error) << "Could not write " << it->second; }
         }
     }
     catch (std::exception const& ex)
     {
-        BOOST_LOG_TRIVIAL(error) << "Failed to export torrent file: " << ex.what();
+        LOG(error) << "Failed to export torrent file: " << ex.what();
     }
 
     m_pendingExports.erase(range.first, range.second);

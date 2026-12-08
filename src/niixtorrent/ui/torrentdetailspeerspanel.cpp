@@ -15,8 +15,8 @@ using pt::UI::Models::PeerListModel;
 
 TorrentDetailsPeersPanel::TorrentDetailsPeersPanel(wxWindow* parent, wxWindowID id)
     : wxPanel(parent, id),
-    m_peersView(new wxDataViewCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE)),
-    m_peersModel(new PeerListModel())
+    m_peersModel(new PeerListModel()),
+    m_peersView(new wxDataViewCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE))
 {
     m_peersView->AppendTextColumn(i18n("ip"), PeerListModel::Column::IP, wxDATAVIEW_CELL_INERT, FromDIP(160));
     m_peersView->AppendTextColumn(i18n("client"), PeerListModel::Column::Client, wxDATAVIEW_CELL_INERT, FromDIP(200));
@@ -32,7 +32,6 @@ TorrentDetailsPeersPanel::TorrentDetailsPeersPanel(wxWindow* parent, wxWindowID 
             wxALIGN_CENTER,
             wxDATAVIEW_COL_RESIZABLE));
 
-    // Ugly hack to prevent the last "real" column from stretching.
     m_peersView->AppendColumn(new wxDataViewColumn(wxEmptyString, new wxDataViewTextRenderer(), PeerListModel::Column::_Max, 0));
 
     m_peersView->AssociateModel(m_peersModel);

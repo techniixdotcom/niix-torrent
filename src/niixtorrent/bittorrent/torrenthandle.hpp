@@ -56,7 +56,6 @@ namespace BitTorrent
         void Resume();
         void ResumeForce();
         void SetFilePriorities(std::vector<libtorrent::download_priority_t> priorities);
-        void SetFilePriority(libtorrent::file_index_t index, libtorrent::download_priority_t priority);
         void SetSequentialDownload(bool seq);
 
         // Labels

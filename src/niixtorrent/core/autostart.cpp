@@ -5,16 +5,15 @@
 #include <string>
 #include <system_error>
 
-#include <boost/log/trivial.hpp>
-
-#include "utils.hpp"
-
 #ifdef _WIN32
 #include <Windows.h>
 #else
 #include <cstdlib>
 #include <gio/gio.h>
 #endif
+
+#include "log.hpp"
+#include "utils.hpp"
 
 namespace fs = std::filesystem;
 using pt::Core::AutoStart;
@@ -35,7 +34,7 @@ void AutoStart::SetEnabled(bool enabled)
 
     if (RegCreateKeyExW(HKEY_CURRENT_USER, RunKey, 0, nullptr, 0, KEY_READ | KEY_WRITE, nullptr, &key, nullptr) != ERROR_SUCCESS)
     {
-        BOOST_LOG_TRIVIAL(warning) << "Could not open the Run registry key";
+        LOG(warning) << "Could not open the Run registry key";
         return;
     }
 
@@ -53,7 +52,7 @@ void AutoStart::SetEnabled(bool enabled)
 
         if (res != ERROR_SUCCESS)
         {
-            BOOST_LOG_TRIVIAL(warning) << "NiiX Torrent could not be registered to run at start-up. Error: " << res;
+            LOG(warning) << "NiiX Torrent could not be registered to run at start-up. Error: " << res;
         }
     }
     else
@@ -85,8 +84,6 @@ static fs::path ConfigHome()
     return fs::path(home ? home : "/") / ".config";
 }
 
-// Our own marker so the checkbox reflects the last request made through the
-// portal (the portal itself cannot be queried).
 static fs::path FlatpakMarker()
 {
     return ConfigHome() / "niixtorrent-autostart";
@@ -128,7 +125,7 @@ static void RequestBackgroundPortal(bool enabled)
 
     if (error != nullptr)
     {
-        BOOST_LOG_TRIVIAL(warning) << "Background portal request failed: " << error->message;
+        LOG(warning) << "Background portal request failed: " << error->message;
         g_error_free(error);
     }
 
@@ -177,7 +174,7 @@ void AutoStart::SetEnabled(bool enabled)
 
     if (!out)
     {
-        BOOST_LOG_TRIVIAL(warning) << "Could not write " << entry;
+        LOG(warning) << "Could not write " << entry;
     }
 }
 

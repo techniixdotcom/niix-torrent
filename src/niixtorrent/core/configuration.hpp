@@ -5,8 +5,9 @@
 #include <string>
 #include <vector>
 
-#include <boost/log/trivial.hpp>
 #include <nlohmann/json.hpp>
+
+#include "log.hpp"
 
 namespace pt
 {
@@ -89,7 +90,7 @@ namespace Core
             }
             catch (nlohmann::json::exception const& ex)
             {
-                BOOST_LOG_TRIVIAL(warning) << "Failed to parse setting " << key << ": " << val << " (" << ex.what() << ")";
+                LOG(warning) << "Failed to parse setting " << key << ": " << val << " (" << ex.what() << ")";
             }
 
             return std::nullopt;
@@ -103,10 +104,6 @@ namespace Core
 
         std::vector<DhtBootstrapNode> GetDhtBootstrapNodes();
 
-        // Dark mode
-        bool IsDarkMode();
-        bool IsSystemDarkMode();
-        
         std::vector<Filter> GetFilters();
         std::optional<Filter> GetFilterById(int id);
 

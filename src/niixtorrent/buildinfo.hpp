@@ -1,14 +1,10 @@
 #pragma once
 
-namespace pt
+namespace pt::BuildInfo
 {
-    class BuildInfo
-    {
-    public:
-        static const char* branch();
-        static const char* commitish();
-        static const char* crashpadUrl();
-        static const char* semver();
-        static const char* version();
-    };
+    const char* commitish();
+    const char* version();
+    int versionMajor();
+    int versionMinor();
+    int versionPatch();
 }

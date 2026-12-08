@@ -1,9 +1,9 @@
 #include "persistencemanager.hpp"
 
-#include <boost/log/trivial.hpp>
 #include <nlohmann/json.hpp>
 
 #include "core/database.hpp"
+#include "core/log.hpp"
 
 using json = nlohmann::json;
 using pt::PersistenceManager;
@@ -21,7 +21,7 @@ bool PersistenceManager::RestoreValue(const wxPersistentObject& who, const wxStr
 {
     auto stmt = m_db->CreateStatement("SELECT value FROM persistent_object WHERE key = ?");
     stmt->Bind(1, GetKey(who, name).utf8_string());
-    
+
     if (stmt->Read())
     {
         try
@@ -32,7 +32,7 @@ bool PersistenceManager::RestoreValue(const wxPersistentObject& who, const wxStr
         }
         catch (std::exception const& ex)
         {
-            BOOST_LOG_TRIVIAL(error) << "Failed to parse JSON as bool: " << ex.what();
+            LOG(error) << "Failed to parse JSON as bool: " << ex.what();
             return false;
         }
     }
@@ -55,7 +55,7 @@ bool PersistenceManager::RestoreValue(const wxPersistentObject& who, const wxStr
         }
         catch (std::exception const& ex)
         {
-            BOOST_LOG_TRIVIAL(error) << "Failed to parse JSON as int: " << ex.what();
+            LOG(error) << "Failed to parse JSON as int: " << ex.what();
             return false;
         }
     }
@@ -78,7 +78,7 @@ bool PersistenceManager::RestoreValue(const wxPersistentObject& who, const wxStr
         }
         catch (std::exception const& ex)
         {
-            BOOST_LOG_TRIVIAL(error) << "Failed to parse JSON as long: " << ex.what();
+            LOG(error) << "Failed to parse JSON as long: " << ex.what();
             return false;
         }
     }
@@ -101,7 +101,7 @@ bool PersistenceManager::RestoreValue(const wxPersistentObject& who, const wxStr
         }
         catch (std::exception const& ex)
         {
-            BOOST_LOG_TRIVIAL(error) << "Failed to parse JSON as string: " << ex.what();
+            LOG(error) << "Failed to parse JSON as string: " << ex.what();
             return false;
         }
     }

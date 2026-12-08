@@ -14,8 +14,6 @@ namespace pt::UI::Models { class TorrentListModel; }
 
 namespace pt::UI
 {
-    // The filter bar above the torrent list. Takes a PQL expression
-    // (see docs/src/pql.rst) and applies it to the list model on Enter.
     class Console : public wxPanel
     {
     public:

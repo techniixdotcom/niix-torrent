@@ -5,12 +5,12 @@
 #include <wx/wx.h>
 #endif
 
-#include <libtorrent/fwd.hpp>
-#include <libtorrent/info_hash.hpp>
-
 #include <map>
 #include <unordered_set>
 #include <vector>
+
+#include <libtorrent/fwd.hpp>
+#include <libtorrent/info_hash.hpp>
 
 #include "../applicationoptions.hpp"
 
@@ -21,8 +21,6 @@ namespace pt::UI::Dialogs { class AddTorrentDialog; }
 
 namespace pt
 {
-    class UpdateChecker;
-
 namespace BitTorrent
 {
     class Session;
@@ -49,6 +47,7 @@ namespace Models
     class TaskBarIcon;
     class TorrentDetailsView;
     class TorrentListView;
+    class UpdateChecker;
 
     class MainFrame : public wxFrame
     {
@@ -63,7 +62,6 @@ namespace Models
 
         void HandleParams(pt::CommandLineOptions const& options);
 
-        // Restores the window (from the tray or minimised) and gives it focus.
         void BringToFront();
 
     private:
@@ -78,6 +76,7 @@ namespace Models
         void OnFileAddTorrent(wxCommandEvent&);
         void OnFileCreateTorrent(wxCommandEvent&);
         void OnHelpAbout(wxCommandEvent&);
+        void OnHelpCheckForUpdate(wxCommandEvent&);
         void OnViewHelp(wxCommandEvent&);
         void OnIconize(wxIconizeEvent&);
         void OnTaskBarLeftDown(wxTaskBarIconEvent&);
@@ -102,6 +101,7 @@ namespace Models
         std::shared_ptr<Core::Database> m_db;
         std::shared_ptr<Core::Configuration> m_cfg;
         std::unique_ptr<IPC::Server> m_ipc;
+        std::unique_ptr<UpdateChecker> m_updateChecker;
         pt::CommandLineOptions m_options;
 
         wxMenu* m_viewMenu;

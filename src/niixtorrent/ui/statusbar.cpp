@@ -2,12 +2,11 @@
 
 #include <fmt/format.h>
 #include <fmt/xchar.h>
-
 #include <wx/dcbuffer.h>
 
+#include "../core/utils.hpp"
 #include "theme.hpp"
 #include "translator.hpp"
-#include "../core/utils.hpp"
 
 using pt::UI::StatusBar;
 using pt::UI::Theme;
@@ -21,8 +20,6 @@ StatusBar::StatusBar(wxWindow* parent)
     SetMinHeight(GetCharHeight() + FromDIP(12));
     Bind(wxEVT_PAINT, &StatusBar::OnPaint, this);
 
-    // Torrent count takes the free space; the remaining fields keep a steady
-    // width so the text does not jump around while speeds change.
     int widths[] =
     {
         -1,
@@ -88,7 +85,6 @@ void StatusBar::OnPaint(wxPaintEvent&)
     dc.SetBackground(wxBrush(Theme::Background()));
     dc.Clear();
 
-    // Thin pink edge along the top, separators as plain hairlines.
     dc.SetPen(wxPen(Theme::AccentEdge()));
     dc.DrawLine(0, 0, client.x, 0);
     dc.SetPen(wxPen(Theme::Border()));
@@ -108,7 +104,6 @@ void StatusBar::OnPaint(wxPaintEvent&)
         rect.y = 1;
         rect.height = client.y - 1;
 
-        // Separator before every field but the first.
         if (i > 0)
         {
             int inset = FromDIP(6);

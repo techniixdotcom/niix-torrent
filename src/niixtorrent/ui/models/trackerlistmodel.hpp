@@ -5,12 +5,12 @@
 #include <wx/wx.h>
 #endif
 
-#include <libtorrent/fwd.hpp>
-#include <wx/dataview.h>
-
 #include <chrono>
 #include <memory>
 #include <vector>
+
+#include <libtorrent/fwd.hpp>
+#include <wx/dataview.h>
 
 namespace pt
 {
@@ -65,7 +65,6 @@ namespace Models
         TrackerListModel();
         virtual ~TrackerListModel();
 
-        // Things we need to override
         unsigned int GetColumnCount() const wxOVERRIDE;
         wxString GetColumnType(unsigned int col) const wxOVERRIDE;
         void GetValue(wxVariant& variant, const wxDataViewItem& item, unsigned int col) const wxOVERRIDE;

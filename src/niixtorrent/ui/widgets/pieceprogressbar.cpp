@@ -1,10 +1,10 @@
 #include "pieceprogressbar.hpp"
 
-#include <wx/dcbuffer.h>
-#include <wx/graphics.h>
-
 #include <algorithm>
 #include <memory>
+
+#include <wx/dcbuffer.h>
+#include <wx/graphics.h>
 
 #include "../theme.hpp"
 
@@ -24,8 +24,6 @@ PieceProgressBar::PieceProgressBar(wxWindow* parent, wxWindowID id, lt::typed_bi
 
 void PieceProgressBar::UpdateBitfield(lt::typed_bitfield<lt::piece_index_t> const& field)
 {
-    // The status of every torrent is polled about once a second; only repaint
-    // when something actually changed.
     bool changed = field.size() != m_bitfield.size() || field.count() != m_bitfield.count();
 
     m_bitfield = field;
@@ -72,8 +70,6 @@ void PieceProgressBar::OnPaint(wxPaintEvent&)
         gc->Clip(wxRegion(wxRect(size)));
         gc->SetAntialiasMode(wxANTIALIAS_NONE);
 
-        // Walk the pixel columns and merge neighbours of equal shade into one
-        // rectangle.
         int runStart = 0;
         int runShade = -1;
 
@@ -98,7 +94,6 @@ void PieceProgressBar::OnPaint(wxPaintEvent&)
                 if (m_bitfield[lt::piece_index_t{ idx }]) { have++; }
             }
 
-            // Quantised to 8 levels; any downloaded piece is at least visible.
             int shade = have == 0 ? 0 : std::max(1, have * 8 / (last - first));
 
             if (shade != runShade)
@@ -112,7 +107,6 @@ void PieceProgressBar::OnPaint(wxPaintEvent&)
         flush(size.x);
         gc->PopState();
 
-        // Round the corners off again by painting the background outside the outline.
         wxGraphicsPath corners = gc->CreatePath();
         corners.AddRectangle(0, 0, size.x, size.y);
         corners.AddRoundedRectangle(0, 0, size.x, size.y, radius);

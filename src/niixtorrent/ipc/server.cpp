@@ -3,10 +3,9 @@
 #include <wx/filename.h>
 #include <wx/utils.h>
 
-#include <boost/log/trivial.hpp>
-
-#include "applicationoptionsconnection.hpp"
+#include "../core/log.hpp"
 #include "../ui/mainframe.hpp"
+#include "applicationoptionsconnection.hpp"
 
 using pt::IPC::Server;
 
@@ -15,7 +14,7 @@ Server::Server(pt::UI::MainFrame* mainFrame)
 {
     if (!Create(ServiceName()))
     {
-        BOOST_LOG_TRIVIAL(warning) << "Could not start the IPC server - torrents opened from other programs will not be handed over";
+        LOG(warning) << "Could not start the IPC server - torrents opened from other programs will not be handed over";
     }
 }
 

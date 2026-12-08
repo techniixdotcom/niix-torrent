@@ -2,11 +2,11 @@
 
 #include <regex>
 
-#include <boost/log/trivial.hpp>
 #include <libtorrent/magnet_uri.hpp>
 #include <wx/clipbrd.h>
 #include <wx/tokenzr.h>
 
+#include "../../core/log.hpp"
 #include "../translator.hpp"
 
 namespace lt = libtorrent;
@@ -85,14 +85,14 @@ std::vector<libtorrent::add_torrent_params> AddMagnetLinkDialog::GetParams()
         case 40:
             if (token.substr(0, 20) != "magnet:?xt=urn:btih:")
             {
-                BOOST_LOG_TRIVIAL(info) << "Prepending magnet URI to v1 info hash: " << token;
+                LOG(info) << "Prepending magnet URI to v1 info hash: " << token;
                 token = "magnet:?xt=urn:btih:" + token;
             }
             break;
         case 68:
             if (token.substr(0, 20) != "magnet:?xt=urn:btmh:")
             {
-                BOOST_LOG_TRIVIAL(info) << "Prepending magnet URI to v2 info hash: " << token;
+                LOG(info) << "Prepending magnet URI to v2 info hash: " << token;
                 token = "magnet:?xt=urn:btmh:" + token;
             }
             break;
@@ -103,7 +103,7 @@ std::vector<libtorrent::add_torrent_params> AddMagnetLinkDialog::GetParams()
 
         if (ec)
         {
-            BOOST_LOG_TRIVIAL(warning) << "Failed to parse magnet uri: " << token << ", error: " << ec;
+            LOG(warning) << "Failed to parse magnet uri: " << token << ", error: " << ec;
             continue;
         }
 

@@ -1,17 +1,12 @@
 #pragma once
 
-
-#include <filesystem>
 #include <map>
-#include <memory>
 #include <string>
 #include <vector>
 
 #define i18n(key) pt::UI::Translator::GetInstance().Translate(key)
 
-namespace pt
-{
-namespace UI
+namespace pt::UI
 {
     class Translator
     {
@@ -20,7 +15,6 @@ namespace UI
         {
             std::string locale;
             std::wstring name;
-            std::map<std::string, std::wstring> translations;
         };
 
         static Translator& GetInstance();
@@ -28,19 +22,20 @@ namespace UI
         Translator(Translator const&) = delete;
         void operator=(Translator const&) = delete;
 
-        std::string GetLocale();
-        std::vector<Language> Languages();
-        void LoadDatabase(std::filesystem::path const& filePath);
-        void SetLocale(std::string const& localeName);
-        std::wstring Translate(std::string const& key);
+        std::string GetLocale() const;
+        std::vector<Language> Languages() const;
+        void SetLocale(std::string const& locale);
+        std::wstring Translate(std::string const& key) const;
 
     private:
-        Translator();
+        using Strings = std::map<std::string, std::wstring>;
 
-        static int LoadDatabaseCallback(void* user, int count, char** data, char** columns);
+        Translator() = default;
 
-        std::string m_selectedLocale;
-        std::map<std::string, Language> m_languages;
+        static Strings Load(std::string const& locale);
+
+        std::string m_locale = "en-US";
+        Strings m_strings;
+        Strings m_fallback;
     };
-}
 }

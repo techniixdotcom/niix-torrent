@@ -1,14 +1,12 @@
 #include "preferencesgeneralpage.hpp"
 
-#include <boost/log/trivial.hpp>
+#include <wx/taskbar.h>
 
-#include "../clientdata.hpp"
 #include "../../core/autostart.hpp"
 #include "../../core/configuration.hpp"
 #include "../../core/utils.hpp"
+#include "../clientdata.hpp"
 #include "../theme.hpp"
-
-#include <wx/taskbar.h>
 #include "../translator.hpp"
 
 using pt::Core::Configuration;
@@ -35,7 +33,7 @@ PreferencesGeneralPage::PreferencesGeneralPage(wxWindow* parent, std::shared_ptr
 
     m_labelColor = new wxCheckBox(miscSizer->GetStaticBox(), wxID_ANY, i18n("use_label_color_as_background_in_torrent_list"));
     m_skipAddTorrentDialog = new wxCheckBox(miscSizer->GetStaticBox(), wxID_ANY, i18n("skip_add_torrent_dialog"));
-    m_autoStart = new wxCheckBox(miscSizer->GetStaticBox(), wxID_ANY, 
+    m_autoStart = new wxCheckBox(miscSizer->GetStaticBox(), wxID_ANY,
 #ifdef _WIN32
         i18n("start_with_windows"));
 #else
@@ -67,9 +65,6 @@ PreferencesGeneralPage::PreferencesGeneralPage(wxWindow* parent, std::shared_ptr
     notifGrid->Add(m_closeNotification, 0, wxLEFT, FromDIP(15));
     notifSizer->Add(notifGrid, 1, wxEXPAND | wxALL, FromDIP(5));
 
-    // Without a notification area (e.g. GNOME without the AppIndicator
-    // extension) these options cannot work - say so instead of silently
-    // ignoring them.
     if (!wxTaskBarIcon::IsAvailable())
     {
         auto hint = new wxStaticText(notifSizer->GetStaticBox(), wxID_ANY, i18n("notification_area_unavailable"));
@@ -98,7 +93,6 @@ PreferencesGeneralPage::PreferencesGeneralPage(wxWindow* parent, std::shared_ptr
         }
     }
 
-    // The system language has no translation: English is what is shown.
     if (m_language->GetSelection() == wxNOT_FOUND)
     {
         for (unsigned int i = 0; i < m_language->GetCount(); i++)
@@ -189,7 +183,6 @@ void PreferencesGeneralPage::Save(bool* restartRequired)
 
         if (themeData->GetValue() != current)
         {
-            // Native controls pick their colours up at start-up.
             *restartRequired = true;
             m_cfg->Set("theme_id", themeData->GetValue());
         }

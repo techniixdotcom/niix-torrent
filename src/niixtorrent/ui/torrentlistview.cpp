@@ -1,5 +1,7 @@
 #include "torrentlistview.hpp"
 
+#include <algorithm>
+
 #include <wx/persist.h>
 
 #include "../bittorrent/torrenthandle.hpp"
@@ -7,8 +9,6 @@
 #include "persistence/persistenttorrentlistview.hpp"
 #include "translator.hpp"
 #include "widgets/progressrenderer.hpp"
-
-#include <algorithm>
 
 using pt::UI::TorrentListView;
 using pt::UI::Models::TorrentListModel;
@@ -20,8 +20,6 @@ TorrentListView::TorrentListView(wxWindow* parent, wxWindowID id, pt::UI::Models
     this->AssociateModel(m_model);
     m_model->DecRef();
 
-    // A little more air than the default row height (generic control only;
-    // GTK sizes rows from the theme).
     this->SetRowHeight(std::max(GetCharHeight() + FromDIP(10), FromDIP(26)));
 
     auto nameRenderer = new wxDataViewTextRenderer();
@@ -194,9 +192,6 @@ TorrentListView::TorrentListView(wxWindow* parent, wxWindowID id, pt::UI::Models
                 defaultFlags),
             true));
 
-    // Saved column order, widths and visibility are applied while the columns
-    // are inserted. (Reordering afterwards would mean deleting and re-adding
-    // columns, and since wxWidgets 3.3 deleting a column destroys it.)
     auto persistent = static_cast<Persistence::PersistentTorrentListView*>(
         wxPersistenceManager::Get().Register(this));
 
@@ -242,7 +237,6 @@ TorrentListView::TorrentListView(wxWindow* parent, wxWindowID id, pt::UI::Models
         }
     }
 
-    // insert the "fake" column last, always
     AppendColumn(new wxDataViewColumn(wxEmptyString, new wxDataViewTextRenderer(), TorrentListModel::Columns::_Max, 0, wxALIGN_CENTER, 0));
 
     // Keyboard accelerators
@@ -341,9 +335,6 @@ int TorrentListView::IndexOfColumn(const wxDataViewColumn* column) const
 void TorrentListView::ShowHeaderContextMenu(wxCommandEvent&)
 {
     wxMenu menu;
-
-    // Do not iterate through the last column since it is the one we
-    // append to prevent the last real column to stretch
 
     for (size_t i = 0; i < GetColumnCount() - 1; i++)
     {

@@ -21,11 +21,8 @@ namespace IPC
         Server(UI::MainFrame* mainFrame);
         virtual ~Server();
 
-        // DDE service name on Windows, a Unix domain socket in the user's
-        // runtime directory elsewhere.
         static wxString ServiceName();
 
-        // Directory for per-session runtime files (socket, instance lock).
         static wxString RuntimeDirectory();
 
         virtual wxConnectionBase* OnAcceptConnection(const wxString& topic) wxOVERRIDE;

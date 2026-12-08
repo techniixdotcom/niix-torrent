@@ -11,7 +11,6 @@ namespace pt
 {
 namespace UI
 {
-    // The notification area (system tray) icon and its menu.
     class TaskBarIcon : public wxTaskBarIcon
     {
     public:
@@ -20,8 +19,6 @@ namespace UI
         void Hide();
         void Show();
 
-        // Shows a desktop notification: a balloon from the tray icon on
-        // Windows, a regular notification elsewhere.
         void Notify(wxString const& title, wxString const& text);
 
     private:

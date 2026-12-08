@@ -23,8 +23,6 @@ namespace Models
         TorrentListView(wxWindow* parent, wxWindowID id, Models::TorrentListModel* model);
         virtual ~TorrentListView();
 
-        // The column shown at the given position (columns can be reordered
-        // by the user), and the index a column was appended with.
         wxDataViewColumn* ColumnAtPosition(unsigned int position) const;
         int IndexOfColumn(const wxDataViewColumn* column) const;
 

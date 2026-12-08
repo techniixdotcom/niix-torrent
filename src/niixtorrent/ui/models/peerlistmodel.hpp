@@ -5,10 +5,10 @@
 #include <wx/wx.h>
 #endif
 
+#include <vector>
+
 #include <libtorrent/fwd.hpp>
 #include <wx/dataview.h>
-
-#include <vector>
 
 namespace pt
 {
@@ -16,7 +16,7 @@ namespace UI
 {
 namespace Models
 {
-    class PeerListModel : public wxDataViewVirtualListModel
+    class PeerListModel : public wxDataViewIndexListModel
     {
     public:
         enum Column

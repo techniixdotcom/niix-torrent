@@ -33,53 +33,46 @@ namespace
         wxColour paused;
     };
 
-    // NiiX dark - the niixaOS look: black chrome, dark glass panels
-    // (#121218), thin hairlines, and pink #ff0a6c for whatever is selected or
-    // on. Green, amber and red appear only where they carry a state
-    // (seeding, checking, error).
     const Palette& DarkPalette()
     {
         static const Palette p =
         {
-            wxColour(0x07, 0x07, 0x0a), // background  - chrome: menu, tabs, filter and status bar
-            wxColour(0x12, 0x12, 0x18), // surface     - panel: lists, inputs
-            wxColour(0x16, 0x16, 0x1d), // surfaceAlt  - zebra stripe (white 2 %)
-            wxColour(0x23, 0x23, 0x28), // border      - hairline (white 7 %)
-            wxColour(0x2a, 0x2a, 0x2f), // track       - empty progress (white 10 %)
-            wxColour(0x38, 0x11, 0x25), // selection   - pink 16 % over panel
-            wxColour(0xf2, 0xf2, 0xf5), // text
-            wxColour(0xa0, 0xa0, 0xae), // textMuted   - "dim"
-            wxColour(0xff, 0x0a, 0x6c), // accent      - pink
-            wxColour(0xff, 0xff, 0xff), // onAccent
-            wxColour(0x0a, 0xff, 0x9e), // info        - green: seeding / complete
-            wxColour(0xff, 0xd1, 0x66), // highlight   - amber: checking
-            wxColour(0xff, 0x3b, 0x6b), // error       - red
-            wxColour(0x5a, 0x5a, 0x68), // paused      - "mute"
+            wxColour(0x07, 0x07, 0x0a),
+            wxColour(0x12, 0x12, 0x18),
+            wxColour(0x16, 0x16, 0x1d),
+            wxColour(0x23, 0x23, 0x28),
+            wxColour(0x2a, 0x2a, 0x2f),
+            wxColour(0x38, 0x11, 0x25),
+            wxColour(0xf2, 0xf2, 0xf5),
+            wxColour(0xa0, 0xa0, 0xae),
+            wxColour(0xff, 0x0a, 0x6c),
+            wxColour(0xff, 0xff, 0xff),
+            wxColour(0x0a, 0xff, 0x9e),
+            wxColour(0xff, 0xd1, 0x66),
+            wxColour(0xff, 0x3b, 0x6b),
+            wxColour(0x5a, 0x5a, 0x68),
         };
         return p;
     }
 
-    // NiiX light: the same language on white - pink for selection and the
-    // active tab, pink-tinted hairlines on the chrome, the state colours
-    // deepened so they keep their contrast.
     const Palette& LightPalette()
     {
         static const Palette p =
         {
-            wxColour(0xf4, 0xf4, 0xf7), // background
-            wxColour(0xff, 0xff, 0xff), // surface
-            wxColour(0xf9, 0xf9, 0xfb), // surfaceAlt
-            wxColour(0xe3, 0xe3, 0xea), // border
-            wxColour(0xea, 0xea, 0xef), // track
-            wxColour(0xfb, 0xe6, 0xef), // selection   - pink 10 % over white
-            wxColour(0x12, 0x12, 0x18), // text
-            wxColour(0x5a, 0x5a, 0x68), // textMuted
-            wxColour(0xd9, 0x00, 0x5b), // accent      - pink, deepened for white
-            wxColour(0xff, 0xff, 0xff), // onAccent
-            wxColour(0x00, 0x9e, 0x63), // info        - green
-            wxColour(0xb2, 0x6a, 0x00), // highlight   - amber
-            wxColour(0xd2, 0x1f, 0x4a), // error
-            wxColour(0x9a, 0x9a, 0xa8), // paused
+            wxColour(0xf4, 0xf4, 0xf7),
+            wxColour(0xff, 0xff, 0xff),
+            wxColour(0xf9, 0xf9, 0xfb),
+            wxColour(0xe3, 0xe3, 0xea),
+            wxColour(0xea, 0xea, 0xef),
+            wxColour(0xfb, 0xe6, 0xef),
+            wxColour(0x12, 0x12, 0x18),
+            wxColour(0x5a, 0x5a, 0x68),
+            wxColour(0xd9, 0x00, 0x5b),
+            wxColour(0xff, 0xff, 0xff),
+            wxColour(0x00, 0x9e, 0x63),
+            wxColour(0xb2, 0x6a, 0x00),
+            wxColour(0xd2, 0x1f, 0x4a),
+            wxColour(0x9a, 0x9a, 0xa8),
         };
         return p;
     }
@@ -93,8 +86,6 @@ namespace
     }
 
 #ifdef __WXMSW__
-    // Makes the native Windows controls use the NiiX dark palette instead of
-    // the stock grey dark mode colours.
     class NiiXDarkModeSettings : public wxDarkModeSettings
     {
     public:
@@ -180,16 +171,12 @@ namespace
         return c.GetAsString(wxC2S_HTML_SYNTAX);
     }
 
-    // GTK widgets are styled by the desktop theme; this tints it towards the
-    // NiiX palette so both platforms look alike.
     void InstallGtkPalette(bool dark)
     {
         const Palette& p = dark ? DarkPalette() : LightPalette();
 
-        // Placeholders: @bg@ @surface@ @alt@ @border@ @sel@ @text@ @muted@ @accent@ @onaccent@ @info@ @hover@
         wxString css;
 
-        // Both themes: accent colour for selection, focus and checked state.
         css +=
             "treeview.view:selected, treeview.view:selected:focus, entry selection, textview text selection,"
             "  menu menuitem:hover, menubar > menuitem:hover, popover modelbutton:hover"
@@ -201,7 +188,6 @@ namespace
             "button.link label, button.link:visited label, *:visited { color: @accent@; }"
             "button.link:hover label { color: @text@; }";
 
-        if (dark)
         {
             css +=
                 "@define-color theme_bg_color @bg@;"
@@ -225,13 +211,13 @@ namespace
                 "entry:disabled, spinbutton:disabled { color: @muted@; background-color: @bg@; }"
                 "button, combobox button.combo { background-image: none; background-color: @hover@; color: @text@;"
                 "  border-color: @border@; box-shadow: none; text-shadow: none; }"
-                "button:hover, combobox button.combo:hover { background-color: shade(@hover@, 1.25); }"
-                "button:active, button:checked { background-color: shade(@hover@, 0.85); }"
+                "button:hover, combobox button.combo:hover { background-color: @hover2@; }"
+                "button:active, button:checked { background-color: @sel@; }"
                 "button:disabled { color: @muted@; background-color: @bg@; }"
                 "button.default, button.suggested-action { border-color: @edge@; color: @accent@; }"
-                "check, radio { background-image: none; background-color: @surface@; border-color: shade(@border@, 1.4); box-shadow: none; }"
+                "check, radio { background-image: none; background-color: @surface@; border-color: @ctl@; box-shadow: none; }"
                 "scrollbar, scrollbar trough { background-color: transparent; border-color: transparent; }"
-                "scrollbar slider { background-color: shade(@border@, 1.5); border-color: transparent; }"
+                "scrollbar slider { background-color: @ctl@; border-color: transparent; }"
                 "scrollbar slider:hover { background-color: @muted@; }"
                 "paned > separator { background-color: @border@; background-image: none; }"
                 "frame > border, scrolledwindow, .frame { border-color: @border@; }"
@@ -250,7 +236,29 @@ namespace
         css.Replace("@onaccent@", Hex(p.onAccent));
         css.Replace("@info@", Hex(p.info));
         css.Replace("@edge@", Hex(Theme::Blend(p.accent, p.background, 0.6)));
+        css.Replace("@ctl@", Hex(Theme::Blend(p.textMuted, p.surface, 0.55)));
+        css.Replace("@hover2@", Hex(Theme::Blend(p.text, p.background, 0.12)));
         css.Replace("@hover@", Hex(Theme::Blend(p.text, p.background, 0.07)));
+
+        if (GtkSettings* settings = gtk_settings_get_default())
+        {
+            gchar* name = nullptr;
+            g_object_get(settings, "gtk-theme-name", &name, nullptr);
+
+            if (name != nullptr)
+            {
+                wxString theme = wxString::FromUTF8(name);
+                g_free(name);
+
+                if (!dark && theme.Lower().EndsWith("-dark"))
+                {
+                    theme = theme.Left(theme.length() - 5);
+                    g_object_set(settings, "gtk-theme-name", static_cast<const char*>(theme.utf8_str()), nullptr);
+                }
+            }
+
+            g_object_set(settings, "gtk-application-prefer-dark-theme", dark ? TRUE : FALSE, nullptr);
+        }
 
         GtkCssProvider* provider = gtk_css_provider_new();
         gtk_css_provider_load_from_data(provider, css.utf8_str(), -1, nullptr);
@@ -275,7 +283,6 @@ void Theme::Initialize(std::string const& themeId)
     else                         { g_mode = Mode::System; }
 
 #ifdef __WXMSW__
-    // wxWidgets 3.3 native dark mode, recoloured with the NiiX palette.
     switch (g_mode)
     {
     case Mode::Dark:
@@ -296,8 +303,6 @@ void Theme::Initialize(std::string const& themeId)
     }
 #endif
 
-    // Resolved once: native controls keep the colours they were created with,
-    // and this is queried for every custom-drawn cell.
     switch (g_mode)
     {
     case Mode::Dark:   g_dark = true;  break;
@@ -308,16 +313,6 @@ void Theme::Initialize(std::string const& themeId)
 #ifdef __WXGTK__
     InstallGtkPalette(g_dark);
 #endif
-}
-
-Theme::Mode Theme::CurrentMode()
-{
-    return g_mode;
-}
-
-bool Theme::IsSystemDark()
-{
-    return wxSystemSettings::GetAppearance().IsSystemDark();
 }
 
 bool Theme::IsDark()
@@ -334,7 +329,6 @@ wxColour Theme::Selection()  { return Current().selection; }
 wxColour Theme::Text()       { return Current().text; }
 wxColour Theme::TextMuted()  { return Current().textMuted; }
 wxColour Theme::Accent()     { return Current().accent; }
-wxColour Theme::OnAccent()   { return Current().onAccent; }
 wxColour Theme::Info()       { return Current().info; }
 wxColour Theme::Highlight()  { return Current().highlight; }
 wxColour Theme::Error()      { return Current().error; }
@@ -346,8 +340,6 @@ wxFont Theme::MonoFont(wxWindow const* window)
         ? window->GetFont()
         : wxSystemSettings::GetFont(wxSYS_DEFAULT_GUI_FONT);
 
-    // Prefer JetBrains Mono when the user has it, otherwise the platform's
-    // standard fixed-width font - never a silent fallback to a proportional one.
     static const wxString preferred[] = { "JetBrains Mono", "Cascadia Mono", "Consolas", "DejaVu Sans Mono", "Liberation Mono" };
 
     for (auto const& face : preferred)
@@ -376,7 +368,6 @@ wxColour Theme::AccentTint() { return Blend(Accent(), Background(), IsDark() ? 0
 
 wxColour Theme::TextOn(wxColour const& background)
 {
-    // Relative luminance (sRGB approximation is enough for a label).
     double l = (0.2126 * background.Red() + 0.7152 * background.Green() + 0.0722 * background.Blue()) / 255.0;
     return l > 0.6 ? wxColour(0x12, 0x12, 0x18) : wxColour(0xff, 0xff, 0xff);
 }

@@ -1,37 +1,36 @@
 #include "preferencesdialog.hpp"
 
-#include <wx/msgdlg.h>
-
 #include <wx/bookctrl.h>
+#include <wx/hyperlink.h>
 #include <wx/listbook.h>
 #include <wx/listctrl.h>
-#include <wx/hyperlink.h>
+#include <wx/msgdlg.h>
 #include <wx/persist.h>
 #include <wx/persist/toplevel.h>
 #include <wx/simplebook.h>
 
 #include "../../core/configuration.hpp"
+#include "../translator.hpp"
+#include "../widgets/tabbook.hpp"
 #include "preferencesadvancedpage.hpp"
 #include "preferencesconnectionpage.hpp"
 #include "preferencesdownloadspage.hpp"
 #include "preferencesgeneralpage.hpp"
 #include "preferenceslabelspage.hpp"
 #include "preferencesproxypage.hpp"
-#include "../translator.hpp"
-#include "../widgets/tabbook.hpp"
 
 using pt::UI::Dialogs::PreferencesDialog;
 
 PreferencesDialog::PreferencesDialog(wxWindow* parent, std::shared_ptr<pt::Core::Configuration> cfg)
     : wxDialog(parent, wxID_ANY, i18n("preferences"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
     m_book(new wxSimplebook(this, wxID_ANY)),
+    m_wantsRestart(false),
     m_general(new PreferencesGeneralPage(m_book, cfg)),
     m_downloads(new PreferencesDownloadsPage(m_book, cfg)),
     m_labels(new PreferencesLabelsPage(m_book, cfg)),
     m_connection(new PreferencesConnectionPage(m_book, cfg)),
     m_proxy(new PreferencesProxyPage(m_book, cfg)),
-    m_advanced(new PreferencesAdvancedPage(m_book, cfg)),
-    m_wantsRestart(false)
+    m_advanced(new PreferencesAdvancedPage(m_book, cfg))
 {
     m_list = new Widgets::TabBar(this, wxID_ANY, wxVERTICAL);
     m_list->AddTab(i18n("general"));
@@ -152,8 +151,6 @@ void PreferencesDialog::OnOk(wxCommandEvent& evt)
 
 void PreferencesDialog::ShowRestartRequiredDialog()
 {
-    // wxMessageDialog is a task dialog on Windows and a native message
-    // dialog elsewhere.
     wxMessageDialog dlg(
         this,
         i18n("prompt_restart"),

@@ -45,7 +45,6 @@ wxString PersistentTorrentListView::GetKind() const
 
 bool PersistentTorrentListView::Restore()
 {
-    // Applied by TorrentListView itself (see LoadLayout).
     return true;
 }
 
@@ -113,9 +112,6 @@ void PersistentTorrentListView::Save() const
     json hidden;
     json models;
     json widths;
-
-    // subtract one from the column count since we have a fake column
-    // at the very end
 
     for (uint32_t i = 0; i < m_tlv->GetColumnCount() - 1; i++)
     {

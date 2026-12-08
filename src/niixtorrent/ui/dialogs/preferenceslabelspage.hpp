@@ -6,7 +6,6 @@
 #endif
 
 #include <memory>
-#include <memory>
 
 class wxColourPickerCtrl;
 class wxDirPickerCtrl;

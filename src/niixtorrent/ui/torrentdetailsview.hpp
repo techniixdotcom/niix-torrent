@@ -9,6 +9,7 @@
 #include <memory>
 
 #include <libtorrent/info_hash.hpp>
+
 #include "widgets/tabbook.hpp"
 
 namespace pt::BitTorrent { class TorrentHandle; }

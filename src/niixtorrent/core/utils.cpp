@@ -5,17 +5,16 @@
 #include <wx/wx.h>
 #endif
 
-#include <wx/filename.h>
-#include <wx/stdpaths.h>
-#include <wx/strconv.h>
-#include <wx/utils.h>
-
 #include <array>
 #include <cmath>
 #include <system_error>
 
 #include <fmt/format.h>
 #include <fmt/xchar.h>
+#include <wx/filename.h>
+#include <wx/stdpaths.h>
+#include <wx/strconv.h>
+#include <wx/utils.h>
 
 #ifdef _WIN32
 #include <Windows.h>
@@ -30,8 +29,6 @@ using pt::Utils;
 void Utils::openAndSelect(fs::path path)
 {
 #ifdef _WIN32
-    // SHOpenFolderAndSelectItems reuses an already open Explorer window and
-    // copes with paths that contain commas or spaces, unlike "explorer /select".
     PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(path.native().c_str());
 
     if (pidl != nullptr)
@@ -43,8 +40,6 @@ void Utils::openAndSelect(fs::path path)
 
     wxLaunchDefaultApplication(path.parent_path().wstring());
 #else
-    // org.freedesktop.FileManager1 is implemented by Nautilus, Dolphin, Nemo,
-    // Thunar, ... and selects the item. Fall back to opening the parent folder.
     bool shown = false;
     std::string uri = "file://" + toUtf8(path);
 
@@ -113,7 +108,6 @@ std::wstring Utils::toHumanFileSize(int64_t bytes)
         unit++;
     }
 
-    // Three significant digits, as Explorer does: 1.42 GB, 25.0 MB, 349 MB.
     int decimals = value >= 100.0 ? 0 : (value >= 10.0 ? 1 : 2);
 
     return fmt::format(L"{:.{}f} {}", value, decimals, units[unit]);

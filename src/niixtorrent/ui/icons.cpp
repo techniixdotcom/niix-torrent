@@ -1,9 +1,9 @@
 #include "icons.hpp"
 
+#include <cstring>
+
 #include <wx/image.h>
 #include <wx/mstream.h>
-
-#include <cstring>
 
 #include "../core/embeddedresources.hpp"
 
@@ -58,8 +58,6 @@ wxIconBundle const& Icons::App()
 
 wxBitmap Icons::AppBitmap(int size)
 {
-    // Pick the smallest embedded size that is large enough and scale down
-    // with a high quality filter.
     int source = 256;
 
     for (int candidate : { 16, 24, 32, 48, 64, 128, 256 })
@@ -83,7 +81,6 @@ wxBitmapBundle Icons::Glyph(std::string const& name, wxSize const& size, wxColou
     auto res = Find(name);
     if (res == nullptr) { return wxBitmapBundle(); }
 
-    // The glyphs are drawn with "currentColor" so one file serves both themes.
     std::string svg(reinterpret_cast<const char*>(res->data), res->size);
     std::string hex = colour.GetAsString(wxC2S_HTML_SYNTAX).utf8_string();
 

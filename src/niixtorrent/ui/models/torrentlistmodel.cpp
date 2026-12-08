@@ -1,11 +1,11 @@
 #include "torrentlistmodel.hpp"
 
-#include <boost/log/trivial.hpp>
 #include <fmt/format.h>
 #include <fmt/xchar.h>
 
 #include "../../bittorrent/torrenthandle.hpp"
 #include "../../bittorrent/torrentstatus.hpp"
+#include "../../core/log.hpp"
 #include "../../core/utils.hpp"
 #include "../filters/torrentfilter.hpp"
 #include "../theme.hpp"
@@ -18,8 +18,8 @@ using pt::UI::Models::TorrentListModel;
 using pt::UI::Theme;
 
 TorrentListModel::TorrentListModel()
-    : m_filter(nullptr),
-    m_filterLabelId(-1)
+    : m_filterLabelId(-1),
+    m_filter(nullptr)
 {
 }
 
@@ -55,15 +55,6 @@ void TorrentListModel::SetLabelFilter(int labelId)
 {
     m_filterLabelId = labelId;
     ApplyFilter();
-}
-
-int TorrentListModel::GetRowIndex(TorrentHandle* torrent)
-{
-    return std::distance(
-        m_filtered.begin(),
-        std::find(
-            m_filtered.begin(),
-            m_filtered.end(), torrent->InfoHash()));
 }
 
 TorrentHandle* TorrentListModel::GetTorrentFromItem(wxDataViewItem const& item)
@@ -112,7 +103,7 @@ int TorrentListModel::Compare(const wxDataViewItem& item1, const wxDataViewItem&
     if (lfind == m_torrents.end()
         || rfind == m_torrents.end())
     {
-        BOOST_LOG_TRIVIAL(warning) << "Invalid compare";
+        LOG(warning) << "Invalid compare";
         return 0;
     }
 
@@ -243,15 +234,12 @@ bool TorrentListModel::GetAttrByRow(unsigned int row, unsigned int col, wxDataVi
 
     bool attrSet = false;
 
-    // Alternating row background for readability: even rows keep the list
-    // background, odd rows are a shade off it.
     if (row % 2 == 1)
     {
         attr.SetBackgroundColour(Theme::SurfaceAlt());
         attrSet = true;
     }
 
-    // A torrent with a coloured label overrides the alternating stripe.
     if (torrent->Label() > 0
         && m_labelsColors.find(torrent->Label()) != m_labelsColors.end()
         && m_backgroundColorEnabled)
@@ -266,7 +254,6 @@ bool TorrentListModel::GetAttrByRow(unsigned int row, unsigned int col, wxDataVi
     {
     case Columns::Status:
     {
-        // The status text carries the state colour, matching the progress bar.
         switch (torrent->Status().state)
         {
         case TorrentStatus::State::Error:
@@ -313,7 +300,6 @@ bool TorrentListModel::GetAttrByRow(unsigned int row, unsigned int col, wxDataVi
     case Columns::Ratio:
     case Columns::AddedOn:
     case Columns::CompletedOn:
-        // Secondary information, toned down.
         attr.SetColour(Theme::TextMuted());
         attrSet = true;
         break;
@@ -336,7 +322,7 @@ void TorrentListModel::GetValueByRow(wxVariant& variant, uint32_t row, uint32_t 
 {
     if (row >= m_filtered.size())
     {
-        BOOST_LOG_TRIVIAL(warning) << "Row out of range (" << row << ", size: " << m_filtered.size() << ")";
+        LOG(warning) << "Row out of range (" << row << ", size: " << m_filtered.size() << ")";
         return;
     }
 
@@ -345,7 +331,7 @@ void TorrentListModel::GetValueByRow(wxVariant& variant, uint32_t row, uint32_t 
 
     if (findTorrent == m_torrents.end())
     {
-        BOOST_LOG_TRIVIAL(warning) << "Could not find torrent by hash";
+        LOG(warning) << "Could not find torrent by hash";
         return;
     }
 
@@ -636,16 +622,13 @@ void TorrentListModel::UpdateLabels(std::map<int, std::tuple<std::string, std::s
 
     for (auto const& infoHash : m_filtered)
     {
-        // if this torrent has a label which have changed color, we need to update it
         auto torrent = m_torrents.at(infoHash);
 
-        // skip torrent if no label
         if (torrent->Label() < 0) { continue; }
 
         auto oldLabel = m_labels.find(torrent->Label());
         auto label = labels.find(torrent->Label());
 
-        // color has changed
         if (oldLabel != m_labels.end()
             && label != labels.end()
             && oldLabel->second != label->second)
@@ -654,7 +637,6 @@ void TorrentListModel::UpdateLabels(std::map<int, std::tuple<std::string, std::s
             continue;
         }
 
-        // color was removed
         if (oldLabel != m_labels.end()
             && label == labels.end())
         {
@@ -662,7 +644,6 @@ void TorrentListModel::UpdateLabels(std::map<int, std::tuple<std::string, std::s
             continue;
         }
 
-        // color was added
         if (oldLabel == m_labels.end()
             && label != labels.end())
         {
@@ -727,9 +708,6 @@ void TorrentListModel::ApplyFilter(std::vector<pt::BitTorrent::TorrentHandle*> t
 {
     const std::function<bool(TorrentHandle*)> show = [this](TorrentHandle* torrent)
     {
-        // if both label id and filter function is set - this function must check that
-        // the torrent both has the label and is included in the filter function
-        // otherwise, check each
         if (m_filter && m_filterLabelId > 0)
         {
             return m_filter->Includes(*torrent) && torrent->Label() == m_filterLabelId;
@@ -757,31 +735,23 @@ void TorrentListModel::ApplyFilter(std::vector<pt::BitTorrent::TorrentHandle*> t
             m_filtered.begin(),
             iter);
 
-        // the torrent is not in the list of filtered torrents
         if (iter == m_filtered.end())
         {
-            // but we want to show it according to the filters
             if (show(torrent))
             {
-                // so show it
                 m_filtered.push_back(torrent->InfoHash());
                 RowAppended();
             }
         }
-        // the torrent *is* in the list of filtered torrents
         else
         {
-            // but we don't want to show it
             if (!show(torrent))
             {
-                // so delete it
                 m_filtered.erase(iter);
                 RowDeleted(dist);
             }
-            // and we still want to show it
             else
             {
-                // so update it
                 RowChanged(dist);
             }
         }

@@ -1,28 +1,10 @@
 #include "buildinfo.hpp"
 
-using pt::BuildInfo;
-
-const char* BuildInfo::branch()
+namespace pt::BuildInfo
 {
-    return "@NIIX_GIT_BRANCH@";
-}
-
-const char* BuildInfo::commitish()
-{
-    return "@NIIX_GIT_SHA@";
-}
-
-const char* BuildInfo::crashpadUrl()
-{
-    return "@NIIX_CRASHPAD_URL@";
-}
-
-const char* BuildInfo::semver()
-{
-    return "@NIIX_VERSION@";
-}
-
-const char* BuildInfo::version()
-{
-    return "@NIIX_VERSION@";
+    const char* commitish() { return "@NIIX_GIT_SHA@"; }
+    const char* version() { return "@PROJECT_VERSION@"; }
+    int versionMajor() { return @PROJECT_VERSION_MAJOR@; }
+    int versionMinor() { return @PROJECT_VERSION_MINOR@; }
+    int versionPatch() { return @PROJECT_VERSION_PATCH@; }
 }

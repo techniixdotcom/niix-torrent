@@ -1,6 +1,11 @@
 #include "listeninterfacedialog.hpp"
 
+#include <memory>
 #include <sstream>
+
+#include <wx/hyperlink.h>
+#include <wx/sizer.h>
+#include <wx/statbmp.h>
 
 #ifdef _WIN32
 #include <WinSock2.h>
@@ -14,15 +19,9 @@
 #include <sys/socket.h>
 #endif
 
-#include <memory>
-
-#include <wx/hyperlink.h>
-#include <wx/statbmp.h>
-#include <wx/sizer.h>
-
+#include "../../core/utils.hpp"
 #include "../clientdata.hpp"
 #include "../translator.hpp"
-#include "../../core/utils.hpp"
 
 struct NetworkAdapter
 {
@@ -164,7 +163,6 @@ void ListenInterfaceDialog::LoadAdapters()
     {
         for (const IP_ADAPTER_ADDRESSES* adapter = adapters; adapter != NULL; adapter = adapter->Next)
         {
-            // Ignore the loopback device.
             if (adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK)
             {
                 continue;
@@ -226,7 +224,6 @@ void ListenInterfaceDialog::LoadAdapters()
         }
     }
 #else
-    // getifaddrs() returns one entry per address of every interface.
     ifaddrs* interfaces = nullptr;
 
     if (getifaddrs(&interfaces) != 0)

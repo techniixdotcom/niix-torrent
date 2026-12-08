@@ -1,7 +1,7 @@
 #include "preferencesproxypage.hpp"
 
-#include "../clientdata.hpp"
 #include "../../core/configuration.hpp"
+#include "../clientdata.hpp"
 #include "../translator.hpp"
 
 using pt::Core::Configuration;
@@ -109,39 +109,16 @@ void PreferencesProxyPage::UpdateUI()
     int typeIndex = m_type->GetSelection();
     auto data = reinterpret_cast<ClientData<Configuration::ConnectionProxyType>*>(m_type->GetClientObject(typeIndex));
 
-    m_host->Enable(false);
-    m_port->Enable(false);
-    m_username->Enable(false);
-    m_password->Enable(false);
-    m_proxyHostnames->Enable(false);
-    m_proxyPeers->Enable(false);
-    m_proxyTrackers->Enable(false);
+    auto type = data->GetValue();
+    bool proxy = type != Configuration::ConnectionProxyType::None;
+    bool authenticated = type == Configuration::ConnectionProxyType::SOCKS5_Password
+        || type == Configuration::ConnectionProxyType::HTTP_Password;
 
-    switch (data->GetValue())
-    {
-    case Configuration::ConnectionProxyType::SOCKS4:
-    case Configuration::ConnectionProxyType::SOCKS5:
-    case Configuration::ConnectionProxyType::SOCKS5_Password:
-    case Configuration::ConnectionProxyType::HTTP:
-    case Configuration::ConnectionProxyType::HTTP_Password:
-    {
-        m_host->Enable(true);
-        m_port->Enable(true);
-        m_proxyHostnames->Enable(true);
-        m_proxyPeers->Enable(true);
-        m_proxyTrackers->Enable(true);
-        break;
-    }
-    }
-
-    switch (data->GetValue())
-    {
-    case Configuration::ConnectionProxyType::SOCKS5_Password:
-    case Configuration::ConnectionProxyType::HTTP_Password:
-    {
-        m_username->Enable(true);
-        m_password->Enable(true);
-        break;
-    }
-    }
+    m_host->Enable(proxy);
+    m_port->Enable(proxy);
+    m_proxyHostnames->Enable(proxy);
+    m_proxyPeers->Enable(proxy);
+    m_proxyTrackers->Enable(proxy);
+    m_username->Enable(authenticated);
+    m_password->Enable(authenticated);
 }

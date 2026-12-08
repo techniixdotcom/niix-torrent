@@ -10,9 +10,6 @@
 
 namespace pt::UI::Widgets
 {
-    // A strip showing which pieces of a torrent have been downloaded. Each
-    // pixel column is shaded by the share of its pieces that are complete, so
-    // the map stays meaningful for torrents with more pieces than pixels.
     class PieceProgressBar : public wxPanel
     {
     public:

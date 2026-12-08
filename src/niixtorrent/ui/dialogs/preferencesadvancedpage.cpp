@@ -6,9 +6,11 @@
 #include <wx/propgrid/propgrid.h>
 
 #include "../../core/configuration.hpp"
+#include "../theme.hpp"
 
 using pt::Core::Configuration;
 using pt::UI::Dialogs::PreferencesAdvancedPage;
+using pt::UI::Theme;
 
 struct Property
 {
@@ -124,7 +126,6 @@ PreferencesAdvancedPage::PreferencesAdvancedPage(wxWindow* parent, std::shared_p
         {
             auto p = prop.ctor();
 
-            // Set prop value
             prop.get(
                 m_cfg.get(),
                 p);
@@ -132,6 +133,27 @@ PreferencesAdvancedPage::PreferencesAdvancedPage(wxWindow* parent, std::shared_p
             p->SetHelpString(prop.help);
             m_page->Append(p);
         }
+    }
+
+    wxPropertyGrid* grid = m_grid->GetGrid();
+    grid->SetMarginColour(Theme::Background());
+    grid->SetCaptionBackgroundColour(Theme::Background());
+    grid->SetCaptionTextColour(Theme::Accent());
+    grid->SetCellBackgroundColour(Theme::Surface());
+    grid->SetCellTextColour(Theme::Text());
+    grid->SetCellDisabledTextColour(Theme::TextMuted());
+    grid->SetEmptySpaceColour(Theme::Surface());
+    grid->SetLineColour(Theme::Border());
+    grid->SetSelectionBackgroundColour(Theme::Selection());
+    grid->SetSelectionTextColour(Theme::Text());
+
+    m_grid->SetBackgroundColour(Theme::Background());
+    m_grid->SetForegroundColour(Theme::Text());
+    for (wxWindow* child : m_grid->GetChildren())
+    {
+        if (child == grid) { continue; }
+        child->SetBackgroundColour(Theme::Background());
+        child->SetForegroundColour(Theme::TextMuted());
     }
 
     wxBoxSizer* sizer = new wxBoxSizer(wxVERTICAL);

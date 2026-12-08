@@ -2,22 +2,20 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 
-#include <boost/log/trivial.hpp>
 #include <fmt/format.h>
 #include <fmt/xchar.h>
 #include <libtorrent/add_torrent_params.hpp>
 #include <libtorrent/create_torrent.hpp>
 #include <libtorrent/load_torrent.hpp>
 #include <libtorrent/torrent_info.hpp>
-
-#include <filesystem>
-#include <iterator>
 #include <wx/hyperlink.h>
 #include <wx/tokenzr.h>
 
 #include "../../bittorrent/session.hpp"
 #include "../../buildinfo.hpp"
+#include "../../core/log.hpp"
 #include "../../core/utils.hpp"
 #include "../translator.hpp"
 
@@ -41,7 +39,6 @@ std::string branch_path(std::string const& f)
     if (f == "/") return "";
 
     auto len = f.size();
-    // if the last character is / or \ ignore it
     if (f[len - 1] == '/' || f[len - 1] == '\\') --len;
     while (len > 0) {
         --len;
@@ -145,7 +142,6 @@ CreateTorrentDialog::CreateTorrentDialog(wxWindow* parent, wxWindowID id, std::s
     m_urlSeeds = new wxTextCtrl(urlSeedsSizer->GetStaticBox(), wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxHSCROLL | wxTE_MULTILINE);
     urlSeedsSizer->Add(m_urlSeeds, 1, wxEXPAND);
 
-    // Progress, in the bottom
     auto progressSizer = new wxBoxSizer(wxVERTICAL);
     m_status = new wxTextCtrl(this, wxID_ANY, fmt::format(fmt::runtime(i18n("status_s")), i18n("status_select_file_or_directory")), wxDefaultPosition, wxDefaultSize, wxTE_READONLY | wxBORDER_NONE);
     m_progress = new wxGauge(this, wxID_ANY, 0);
@@ -290,9 +286,6 @@ void CreateTorrentDialog::GenerateTorrent(std::unique_ptr<CreateTorrentParams> p
 
     for (size_t i = 0; i < p->trackers.size(); i++)
     {
-        // Add one tracker per tier - this can of course be changed to something more advanced
-        // in the future but for now I think this is the most sensible. Also, dont add more
-        // than int32.MAX trackers, OK? :)
         ct.add_tracker(p->trackers.at(i), static_cast<int>(i));
     }
 
@@ -322,7 +315,7 @@ void CreateTorrentDialog::GenerateTorrent(std::unique_ptr<CreateTorrentParams> p
 
     if (ec)
     {
-        BOOST_LOG_TRIVIAL(error) << "Error when setting piece hashes: " << ec;
+        LOG(error) << "Error when setting piece hashes: " << ec;
         auto err = new wxThreadEvent(ptEVT_CREATE_TORRENT_THREAD_ERROR);
         err->SetPayload<std::string>(ec.message());
         wxQueueEvent(this, err);
@@ -337,7 +330,7 @@ void CreateTorrentDialog::GenerateTorrent(std::unique_ptr<CreateTorrentParams> p
     }
     catch (const std::exception& ex)
     {
-        BOOST_LOG_TRIVIAL(error) << "Error when generating torrent: " << ec;
+        LOG(error) << "Error when generating torrent: " << ec;
         auto err = new wxThreadEvent(ptEVT_CREATE_TORRENT_THREAD_ERROR);
         err->SetPayload<std::string>(ex.what());
         wxQueueEvent(this, err);
@@ -403,10 +396,6 @@ void CreateTorrentDialog::OnCreateTorrent(wxCommandEvent&)
         wxStringTokenizer tokenizer(m_urlSeeds->GetValue());
         while (tokenizer.HasMoreTokens()) { params->url_seeds.push_back(tokenizer.GetNextToken().utf8_string()); }
     }
-
-    // wait for previous run to join before starting new. this shouldn't
-    // happen since we disable the button when the worker starts and
-    // enable it last thing before it ends
 
     if (m_worker.joinable()) { m_worker.join(); }
     m_worker = std::thread(&CreateTorrentDialog::GenerateTorrent, this, std::move(params));

@@ -1,14 +1,13 @@
 #include "torrentdetailstrackerspanel.hpp"
 
 #include <libtorrent/announce_entry.hpp>
-
-#include <boost/log/trivial.hpp>
 #include <wx/clipbrd.h>
 #include <wx/dataview.h>
 #include <wx/sizer.h>
 
 #include "../bittorrent/torrenthandle.hpp"
 #include "../bittorrent/torrentstatus.hpp"
+#include "../core/log.hpp"
 #include "dialogs/addtrackerdialog.hpp"
 #include "models/trackerlistmodel.hpp"
 #include "translator.hpp"
@@ -18,9 +17,9 @@ using pt::UI::Models::TrackerListModel;
 
 TorrentDetailsTrackersPanel::TorrentDetailsTrackersPanel(wxWindow* parent, wxWindowID id)
     : wxPanel(parent, id),
+    m_torrent(nullptr),
     m_trackersModel(new Models::TrackerListModel()),
-    m_trackersView(new wxDataViewCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE)),
-    m_torrent(nullptr)
+    m_trackersView(new wxDataViewCtrl(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE))
 {
     m_trackersView->AppendTextColumn(
         i18n("url"),
@@ -69,7 +68,6 @@ TorrentDetailsTrackersPanel::TorrentDetailsTrackersPanel(wxWindow* parent, wxWin
         FromDIP(120),
         wxALIGN_RIGHT)->SetMinWidth(FromDIP(100));
 
-    // Ugly hack to prevent the last "real" column from stretching.
     m_trackersView->AppendColumn(new wxDataViewColumn(wxEmptyString, new wxDataViewTextRenderer(), TrackerListModel::Column::_Max, 0));
 
     m_trackersView->AssociateModel(m_trackersModel);
@@ -121,7 +119,6 @@ void TorrentDetailsTrackersPanel::ShowTrackerContextMenu(wxDataViewEvent& evt)
 
     if (item == nullptr)
     {
-        // add tracker
         wxMenu addTrackerMenu;
         addTrackerMenu.Append(ptID_CONTEXT_MENU_ADD_TRACKER, i18n("add_tracker"));
         addTrackerMenu.Bind(
@@ -137,7 +134,7 @@ void TorrentDetailsTrackersPanel::ShowTrackerContextMenu(wxDataViewEvent& evt)
 
                 Dialogs::AddTrackerDialog addDialog(this, wxID_ANY);
                 addDialog.SetTier(maxTier != trackers.end() ? maxTier->tier + 1 : 0);
-                
+
                 if (addDialog.ShowModal() == wxID_OK
                     && addDialog.GetUrl().size() > 0)
                 {
@@ -157,7 +154,6 @@ void TorrentDetailsTrackersPanel::ShowTrackerContextMenu(wxDataViewEvent& evt)
 
     if (item->tier < 0)
     {
-        // one of the static items. do nothing
         return;
     }
 
@@ -194,7 +190,7 @@ void TorrentDetailsTrackersPanel::ShowTrackerContextMenu(wxDataViewEvent& evt)
                 || evt.GetId() == ptID_CONTEXT_MENU_SCRAPE)
                 && selectedTracker == originalTrackers.end())
             {
-                BOOST_LOG_TRIVIAL(warning) << "Could not find selected tracker in torrent trackers: " << item->key;
+                LOG(warning) << "Could not find selected tracker in torrent trackers: " << item->key;
                 return;
             }
 

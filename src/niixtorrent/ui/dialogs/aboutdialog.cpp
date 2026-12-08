@@ -10,8 +10,8 @@
 #include <sqlite3.h>
 #include <wx/hyperlink.h>
 #include <wx/listctrl.h>
-#include <wx/statbmp.h>
 #include <wx/sizer.h>
+#include <wx/statbmp.h>
 #include <wx/version.h>
 
 #include "../../buildinfo.hpp"
@@ -27,7 +27,6 @@ using pt::UI::Theme;
 AboutDialog::AboutDialog(wxWindow* parent, wxWindowID id)
     : wxDialog(parent, id, i18n("about_niixtorrent"), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER)
 {
-    // 96 DIP logo, taken from the largest artwork so it stays sharp when scaled.
     auto bmp = new wxStaticBitmap(
         this,
         wxID_ANY,
@@ -42,7 +41,7 @@ AboutDialog::AboutDialog(wxWindow* parent, wxWindowID id)
     auto version = new wxStaticText(
         this,
         wxID_ANY,
-        wxString::Format("%s (%s)", BuildInfo::semver(), BuildInfo::commitish()));
+        wxString::Format("%s (%s)", BuildInfo::version(), BuildInfo::commitish()));
     version->SetForegroundColour(Theme::TextMuted());
 
     auto lv = new wxListView(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
@@ -115,7 +114,6 @@ AboutDialog::AboutDialog(wxWindow* parent, wxWindowID id)
     this->SetMinSize(FromDIP(wxSize(360, 480)));
     this->CentreOnParent();
 
-    // Wrap the description to the dialog width once that is known.
     desc->Wrap(GetClientSize().GetWidth() - 2 * border);
     this->Layout();
 

@@ -5,9 +5,9 @@
 #include <wx/wx.h>
 #endif
 
-#include <wx/persist/window.h>
-
 #include <vector>
+
+#include <wx/persist/window.h>
 
 #include "../torrentlistview.hpp"
 
@@ -20,10 +20,9 @@ namespace Persistence
     class PersistentTorrentListView : public wxPersistentWindow<TorrentListView>
     {
     public:
-        // The saved column layout, in display order.
         struct Layout
         {
-            std::vector<int>  models;   // model column of each position
+            std::vector<int>  models;
             std::vector<bool> hidden;
             std::vector<int>  widths;
             int  sortIndex = -1;
@@ -33,8 +32,6 @@ namespace Persistence
         PersistentTorrentListView(TorrentListView* lv);
         virtual wxString GetKind() const wxOVERRIDE;
 
-        // Reads the saved layout; TorrentListView applies it while it adds
-        // its columns.
         bool LoadLayout(Layout& layout);
 
     protected:
@@ -49,4 +46,3 @@ namespace Persistence
 }
 
 pt::UI::Persistence::PersistentTorrentListView* wxCreatePersistentObject(pt::UI::TorrentListView* pdvc);
-

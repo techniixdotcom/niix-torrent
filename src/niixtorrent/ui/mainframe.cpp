@@ -1,24 +1,20 @@
 #include "mainframe.hpp"
 
-#include "icons.hpp"
-#include "theme.hpp"
-
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <sstream>
 #include <regex>
+#include <sstream>
 
-#include <boost/log/trivial.hpp>
 #include <libtorrent/add_torrent_params.hpp>
-#include <libtorrent/magnet_uri.hpp>
 #include <libtorrent/load_torrent.hpp>
+#include <libtorrent/magnet_uri.hpp>
 #include <libtorrent/torrent_info.hpp>
-#include <wx/persist.h>
-#include <wx/persist/toplevel.h>
 #include <wx/dnd.h>
 #include <wx/filedlg.h>
 #include <wx/log.h>
+#include <wx/persist.h>
+#include <wx/persist/toplevel.h>
 #include <wx/sizer.h>
 #include <wx/splitter.h>
 #include <wx/taskbarbutton.h>
@@ -33,6 +29,7 @@
 #include "../core/configuration.hpp"
 #include "../core/database.hpp"
 #include "../core/environment.hpp"
+#include "../core/log.hpp"
 #include "../core/utils.hpp"
 #include "../ipc/server.hpp"
 #include "console.hpp"
@@ -41,15 +38,17 @@
 #include "dialogs/addtorrentdialog.hpp"
 #include "dialogs/createtorrentdialog.hpp"
 #include "dialogs/preferencesdialog.hpp"
+#include "icons.hpp"
 #include "ids.hpp"
 #include "models/torrentlistmodel.hpp"
 #include "statusbar.hpp"
 #include "taskbaricon.hpp"
+#include "theme.hpp"
 #include "torrentcontextmenu.hpp"
 #include "torrentdetailsview.hpp"
 #include "torrentlistview.hpp"
 #include "translator.hpp"
-
+#include "updatechecker.hpp"
 
 namespace fs = std::filesystem;
 using pt::UI::MainFrame;
@@ -61,7 +60,6 @@ const char* WindowTitle = "NiiX Torrent";
 
 namespace
 {
-    // Accepts .torrent files dropped on the main window.
     class TorrentDropTarget : public wxFileDropTarget
     {
     public:
@@ -95,20 +93,21 @@ namespace
 
 MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr<pt::Core::Database> db, std::shared_ptr<pt::Core::Configuration> cfg, pt::CommandLineOptions const& options)
     : wxFrame(nullptr, wxID_ANY, WindowTitle, wxDefaultPosition, wxDefaultSize, wxDEFAULT_FRAME_STYLE, "MainFrame"),
-    m_env(env),
-    m_db(db),
-    m_cfg(cfg),
-    m_options(options),
-    m_session(new BitTorrent::Session(this, db, cfg, env)),
     m_splitter(new wxSplitterWindow(this, ptID_MAIN_SPLITTER)),
     m_statusBar(new StatusBar(this)),
     m_taskBarIcon(new TaskBarIcon(this)),
     m_torrentDetails(new TorrentDetailsView(m_splitter, ptID_MAIN_TORRENT_DETAILS, cfg)),
     m_torrentListModel(new Models::TorrentListModel()),
     m_torrentList(new TorrentListView(m_splitter, ptID_MAIN_TORRENT_LIST, m_torrentListModel)),
-    m_torrentsCount(0),
+    m_session(new BitTorrent::Session(this, db, cfg, env)),
+    m_env(env),
+    m_db(db),
+    m_cfg(cfg),
+    m_ipc(std::make_unique<IPC::Server>(this)),
+    m_updateChecker(std::make_unique<UpdateChecker>(this, cfg)),
+    m_options(options),
     m_menuItemFilters(nullptr),
-    m_ipc(std::make_unique<IPC::Server>(this))
+    m_torrentsCount(0)
 {
     m_console = new Console(this, wxID_ANY, m_torrentListModel);
 
@@ -116,8 +115,6 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
         (m_splitter->GetWindowStyleFlag() & ~wxSP_3D) | wxSP_LIVE_UPDATE | wxSP_NOBORDER | wxSP_THIN_SASH);
     m_splitter->SetMinimumPaneSize(FromDIP(80));
     m_splitter->SetSashGravity(0.6);
-    // The sash takes the chrome colour, so list and details read as two
-    // panels separated by the tab strip rather than by a grey bar.
     m_splitter->SetBackgroundColour(Theme::Background());
     m_splitter->SplitHorizontally(
         m_torrentList,
@@ -140,7 +137,6 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
     this->SetDropTarget(new TorrentDropTarget(
         [this](std::vector<std::wstring> const& files)
         {
-            // Let the drag source return before any dialog opens.
             CallAfter([this, files]()
             {
                 std::vector<lt::add_torrent_params> params;
@@ -153,7 +149,6 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
     this->CreateLabelMenuItems();
     this->UpdateLabels();
 
-    // Set checked on menu items
     m_menuItemConsoleInput->Check(m_cfg->Get<bool>("ui.show_console_input").value());
     m_menuItemDetailsPanel->Check(m_cfg->Get<bool>("ui.show_details_panel").value());
     m_menuItemStatusBar->Check(m_cfg->Get<bool>("ui.show_status_bar").value());
@@ -164,7 +159,6 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
 
     if (!wxPersistenceManager::Get().RegisterAndRestore(this))
     {
-        // First run: a comfortable default, centred on the screen.
         this->SetSize(FromDIP(wxSize(1000, 640)));
         this->CentreOnScreen();
     }
@@ -197,7 +191,6 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
             m_statusBar->UpdateTorrentCount(m_torrentsCount);
             m_torrentListModel->RemoveTorrent(evt.GetData());
 
-            // If this torrent is in our selection, remove it and clear the details view
             auto iter = m_selection.find(evt.GetData());
 
             if (iter != m_selection.end())
@@ -216,7 +209,6 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
                 stats.totalPayloadUploadRate);
 
 #ifdef __WXMSW__
-            // Overall progress on the Windows task bar button.
             if (wxTaskBarButton* tbb = MSWGetTaskBarButton())
             {
                 if (stats.isDownloadingAny && stats.totalWanted > 0)
@@ -295,7 +287,6 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
             m_torrentDetails->Refresh(m_selection);
         }, ptID_MAIN_TORRENT_LIST);
 
-    // connect events
     this->Bind(wxEVT_CLOSE_WINDOW, &MainFrame::OnClose, this, wxID_ANY);
     this->Bind(wxEVT_ICONIZE, &MainFrame::OnIconize, this, wxID_ANY);
     this->Bind(wxEVT_MENU, &MainFrame::OnFileAddTorrent, this, ptID_EVT_ADD_TORRENT);
@@ -305,7 +296,7 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
     this->Bind(wxEVT_MENU, &MainFrame::OnViewPreferences, this, ptID_EVT_VIEW_PREFERENCES);
     this->Bind(wxEVT_MENU, &MainFrame::OnViewHelp, this, ptID_EVT_VIEW_HELP);
     this->Bind(wxEVT_MENU, &MainFrame::OnHelpAbout, this, ptID_EVT_ABOUT);
-
+    this->Bind(wxEVT_MENU, &MainFrame::OnHelpCheckForUpdate, this, ptID_EVT_CHECK_FOR_UPDATE);
 
     m_taskBarIcon->Bind(wxEVT_MENU, &MainFrame::OnFileAddTorrent, this, ptID_EVT_ADD_TORRENT);
     m_taskBarIcon->Bind(wxEVT_MENU, &MainFrame::OnFileAddMagnetLink, this, ptID_EVT_ADD_MAGNET_LINK);
@@ -313,8 +304,6 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
     m_taskBarIcon->Bind(wxEVT_MENU, &MainFrame::OnViewPreferences, this, ptID_EVT_VIEW_PREFERENCES);
     m_taskBarIcon->Bind(wxEVT_MENU, [this](wxCommandEvent&) { BringToFront(); }, ptID_EVT_SHOW_WINDOW);
     m_taskBarIcon->Bind(wxEVT_TASKBAR_LEFT_DOWN, &MainFrame::OnTaskBarLeftDown, this, wxID_ANY);
-    // Linux (StatusNotifierItem) reports a click on the icon as "activate",
-    // which wxWidgets delivers as a double click.
     m_taskBarIcon->Bind(wxEVT_TASKBAR_LEFT_DCLICK, &MainFrame::OnTaskBarLeftDown, this, wxID_ANY);
 
     this->Bind(
@@ -393,6 +382,11 @@ MainFrame::MainFrame(std::shared_ptr<pt::Core::Environment> env, std::shared_ptr
     {
         m_console->SetText(currentFilter.value_or(""));
     }
+
+    if (m_cfg->Get<bool>("update_checks.enabled").value_or(true))
+    {
+        CallAfter([this]() { m_updateChecker->Check(false); });
+    }
 }
 
 MainFrame::~MainFrame()
@@ -440,9 +434,6 @@ void MainFrame::AddTorrents(std::vector<lt::add_torrent_params>& params, bool us
 
     std::vector<lt::info_hash_t> hashes;
 
-    // Set up default values for all params
-    // Also match labels
-
     auto labels = m_cfg->GetLabels();
 
     for (lt::add_torrent_params& p : params)
@@ -460,9 +451,6 @@ void MainFrame::AddTorrents(std::vector<lt::add_torrent_params>& params, bool us
         }
         p.userdata = lt::client_data_t(our);
 
-        // If we have a param with an info hash and no torrent info,
-        // let the session find metadata for us
-
         if (
             ((p.info_hashes.has_v1() && !p.info_hashes.v1.is_all_zeros())
                 || (p.info_hashes.has_v2() && !p.info_hashes.v2.is_all_zeros()))
@@ -471,7 +459,6 @@ void MainFrame::AddTorrents(std::vector<lt::add_torrent_params>& params, bool us
             hashes.push_back(p.info_hashes);
         }
 
-        // match any label that has an apply filter
         for (auto const& label : labels)
         {
             if (!label.applyFilterEnabled
@@ -490,10 +477,9 @@ void MainFrame::AddTorrents(std::vector<lt::add_torrent_params>& params, bool us
             }
 
             std::regex re(label.applyFilter, std::regex_constants::ECMAScript | std::regex_constants::icase);
-            
+
             if (std::regex_search(name, re))
             {
-                // we have a match
                 our->labelId = label.id;
 
                 if (label.savePath.size() > 0
@@ -561,7 +547,7 @@ void MainFrame::HandleParams(pt::CommandLineOptions const& options)
 
             if (ec)
             {
-                BOOST_LOG_TRIVIAL(warning) << "Failed to parse magnet uri: " << magnet << ", error: " << ec;
+                LOG(warning) << "Failed to parse magnet uri: " << magnet << ", error: " << ec;
                 continue;
             }
 
@@ -591,7 +577,7 @@ void MainFrame::CheckDiskSpace(std::vector<pt::BitTorrent::TorrentHandle*> const
 
         if (diskSpaceAvailable >= 0 && diskSpaceAvailable < diskSpaceLimit)
         {
-            BOOST_LOG_TRIVIAL(info) << "Pausing torrent "
+            LOG(info) << "Pausing torrent "
                 << status.infoHash << " due to disk space too low (avail: "
                 << diskSpaceAvailable << ", limit: "
                 << diskSpaceLimit << ")";
@@ -697,6 +683,8 @@ wxMenuBar* MainFrame::CreateMainMenu()
 
     auto helpMenu = new wxMenu();
     helpMenu->Append(ptID_EVT_VIEW_HELP, i18n("view_help") + L"\tF1");
+    helpMenu->Append(ptID_EVT_CHECK_FOR_UPDATE, i18n("amp_check_for_update"));
+    helpMenu->AppendSeparator();
     helpMenu->Append(ptID_EVT_ABOUT, i18n("amp_about"));
 
     auto mainMenu = new wxMenuBar();
@@ -718,10 +706,6 @@ void MainFrame::OnClose(wxCloseEvent& evt)
     }
     else
     {
-        // We hide early while closing to not occupy the
-        // screen more than necessary. Otherwise the window
-        // would be visible (and unresponsive) for a few seconds
-        // before being destroyed.
         Hide();
 
         evt.Skip();
@@ -792,6 +776,11 @@ void MainFrame::OnHelpAbout(wxCommandEvent&)
     dlg.ShowModal();
 }
 
+void MainFrame::OnHelpCheckForUpdate(wxCommandEvent&)
+{
+    m_updateChecker->Check(true);
+}
+
 void MainFrame::OnIconize(wxIconizeEvent& ev)
 {
     if (ev.IsIconized()
@@ -801,7 +790,6 @@ void MainFrame::OnIconize(wxIconizeEvent& ev)
         ShowInTaskBar(false);
 
 #ifndef __WXMSW__
-        // No task bar button to hide here - hide the window itself.
         Hide();
 #endif
     }
@@ -809,8 +797,6 @@ void MainFrame::OnIconize(wxIconizeEvent& ev)
 
 bool MainFrame::CanHideToTray() const
 {
-    // Never hide the window when there is no icon to bring it back with -
-    // some Linux desktops have no notification area.
     return m_cfg->Get<bool>("show_in_notification_area").value()
         && wxTaskBarIcon::IsAvailable()
         && m_taskBarIcon->IsIconInstalled();
@@ -851,7 +837,7 @@ void MainFrame::ShowInTaskBar(bool show)
 void MainFrame::OnViewPreferences(wxCommandEvent&)
 {
     Dialogs::PreferencesDialog dlg(this, m_cfg);
-    
+
     if (dlg.ShowModal() == wxID_OK)
     {
         if (dlg.WantsRestart())
@@ -860,9 +846,6 @@ void MainFrame::OnViewPreferences(wxCommandEvent&)
             proc << L"\"" << Utils::executablePath().wstring() << L"\""
                  << L" --wait-for-pid=" << std::to_wstring(wxGetProcessId());
 
-            // Shut the IPC (DDE) server down cleanly before relaunching, so the
-            // DDEML doesn't surface a cosmetic "failed to disconnect" dialog as
-            // this instance exits.
             {
                 wxLogNull suppressDdeTeardownErrors;
                 m_ipc.reset();
@@ -906,7 +889,6 @@ void MainFrame::ParseTorrentFiles(std::vector<lt::add_torrent_params>& params, s
         ss << in.rdbuf();
         std::string const buffer = ss.str();
 
-        // Yields the info section plus trackers, web seeds and comment.
         lt::add_torrent_params param = lt::load_torrent_buffer(
             lt::span<char const>(buffer.data(), static_cast<std::ptrdiff_t>(buffer.size())),
             ec,
@@ -914,7 +896,7 @@ void MainFrame::ParseTorrentFiles(std::vector<lt::add_torrent_params>& params, s
 
         if (ec)
         {
-            BOOST_LOG_TRIVIAL(error) << "Failed to parse torrent file: " << ec.message();
+            LOG(error) << "Failed to parse torrent file: " << ec.message();
             continue;
         }
 

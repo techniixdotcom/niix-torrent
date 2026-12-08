@@ -1,11 +1,11 @@
 #include "preferencesdownloadspage.hpp"
 
+#include <wx/filepicker.h>
+#include <wx/statline.h>
+
 #include "../../core/configuration.hpp"
 #include "../../core/utils.hpp"
 #include "../translator.hpp"
-
-#include <wx/filepicker.h>
-#include <wx/statline.h>
 
 using pt::UI::Dialogs::PreferencesDownloadsPage;
 
@@ -47,7 +47,6 @@ PreferencesDownloadsPage::PreferencesDownloadsPage(wxWindow* parent, std::shared
 
     wxStaticBoxSizer* limitsSizer = new wxStaticBoxSizer(wxVERTICAL, this, i18n("limits"));
 
-    /* Rate limits */
     wxFlexGridSizer* transferLimitsGrid = new wxFlexGridSizer(3, 10, 10);
 
     m_enableDownloadLimit = new wxCheckBox(limitsSizer->GetStaticBox(), wxID_ANY, i18n("dl_limit"));
@@ -77,7 +76,6 @@ PreferencesDownloadsPage::PreferencesDownloadsPage(wxWindow* parent, std::shared
     transferLimitsGrid->Add(m_uploadLimit, 0, wxALIGN_RIGHT);
     transferLimitsGrid->Add(new wxStaticText(limitsSizer->GetStaticBox(), wxID_ANY, "KB/s"), 0, wxALIGN_CENTER_VERTICAL);
 
-    /* Active limits */
     wxFlexGridSizer* activeLimitsGrid = new wxFlexGridSizer(2, 10, 10);
 
     m_activeLimit = new wxTextCtrl(limitsSizer->GetStaticBox(), wxID_ANY);

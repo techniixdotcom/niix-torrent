@@ -4,9 +4,9 @@
 #include <wx/filepicker.h>
 #include <wx/listctrl.h>
 
-#include "../clientdata.hpp"
 #include "../../core/configuration.hpp"
 #include "../../core/utils.hpp"
+#include "../clientdata.hpp"
 #include "../translator.hpp"
 
 using pt::Core::Configuration;
@@ -75,7 +75,6 @@ PreferencesLabelsPage::PreferencesLabelsPage(wxWindow* parent, std::shared_ptr<C
 
     removeLabel->Enable(false);
 
-    // add labels to list view
     for (auto const& label : m_cfg->GetLabels())
     {
         int row = m_labelsList->GetItemCount();

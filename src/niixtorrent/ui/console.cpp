@@ -1,12 +1,12 @@
 #include "console.hpp"
 
-#include "filters/pqltorrentfilter.hpp"
+#include "../core/configuration.hpp"
+#include "filters/torrentfilter.hpp"
+#include "icons.hpp"
 #include "ids.hpp"
 #include "models/torrentlistmodel.hpp"
-#include "torrentlistview.hpp"
-#include "../core/configuration.hpp"
-#include "icons.hpp"
 #include "theme.hpp"
+#include "torrentlistview.hpp"
 #include "translator.hpp"
 
 using pt::UI::Console;
@@ -45,7 +45,6 @@ Console::Console(wxWindow* parent, wxWindowID id, pt::UI::Models::TorrentListMod
             CreateFilter(m_input->GetValue().utf8_string());
         });
 
-    // Escape clears the filter.
     m_input->Bind(
         wxEVT_KEY_DOWN,
         [this](wxKeyEvent& evt)
@@ -76,9 +75,9 @@ void Console::CreateFilter(std::string const& input)
     else
     {
         std::string err;
-        auto filter = Filters::PqlTorrentFilter::Create(input, &err);
+        auto filter = Filters::TorrentFilter::Parse(input, err);
 
-        if (!filter && !err.empty())
+        if (!filter)
         {
             wxMessageBox(wxString::FromUTF8(err), i18n("filter_error"), wxICON_ERROR | wxOK, GetParent());
             return;

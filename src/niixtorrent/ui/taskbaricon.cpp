@@ -23,7 +23,6 @@ void TaskBarIcon::Hide()
 
 void TaskBarIcon::Show()
 {
-    // The bundle lets the platform pick the size matching the tray's DPI.
     SetIcon(wxBitmapBundle::FromIconBundle(Icons::App()), "NiiX Torrent");
 }
 
@@ -45,8 +44,6 @@ void TaskBarIcon::Notify(wxString const& title, wxString const& text)
 wxMenu* TaskBarIcon::CreatePopupMenu()
 {
     wxMenu* menu = new wxMenu();
-    // Some Linux trays open this menu on every click, so the window must be
-    // reachable from here.
     menu->Append(ptID_EVT_SHOW_WINDOW, i18n("show_niixtorrent"));
     menu->AppendSeparator();
     menu->Append(ptID_EVT_ADD_TORRENT, i18n("amp_add_torrent"));

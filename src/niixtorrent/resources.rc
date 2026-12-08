@@ -1,31 +1,33 @@
-#include "version.h"
+#include <winver.h>
+
+#define STR2(s) #s
+#define STR(s) STR2(s)
+#define NIIX_VERSION_STR STR(NIIX_VERSION_MAJOR) "." STR(NIIX_VERSION_MINOR) "." STR(NIIX_VERSION_PATCH)
 
 AppIcon ICON "..\\..\\res\\app.ico"
 FileIcon ICON "..\\..\\res\\file.ico"
 
-// SQL migrations and UI artwork are compiled in by cmake/EmbedResources.cmake.
-
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION        VER_FILE_VERSION
- PRODUCTVERSION     VER_PRODUCT_VERSION
+ FILEVERSION        NIIX_VERSION_MAJOR, NIIX_VERSION_MINOR, NIIX_VERSION_PATCH, 0
+ PRODUCTVERSION     NIIX_VERSION_MAJOR, NIIX_VERSION_MINOR, NIIX_VERSION_PATCH, 0
  FILEFLAGSMASK      0x3fL
- FILEFLAGS          VER_FILEFLAGS
- FILEOS             VER_FILEOS
- FILETYPE           VER_FILETYPE
+ FILEFLAGS          0x0L
+ FILEOS             VOS_NT_WINDOWS32
+ FILETYPE           VFT_APP
  FILESUBTYPE        0x0L
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName",      VER_COMPANYNAME_STR "\0"
-            VALUE "FileDescription",  VER_FILE_DESCRIPTION_STR "\0"
-            VALUE "FileVersion",      VER_FILE_VERSION_STR "\0"
-            VALUE "InternalName",     VER_INTERNAL_NAME_STR "\0"
-            VALUE "LegalCopyright",   VER_COPYRIGHT_STR "\0"
-            VALUE "OriginalFilename", VER_ORIGINAL_FILENAME_STR "\0"
-            VALUE "ProductName",      VER_PRODUCTNAME_STR
-            VALUE "ProductVersion",   VER_PRODUCT_VERSION_STR "\0"
+            VALUE "CompanyName",      "techniix\0"
+            VALUE "FileDescription",  "NiiX Torrent\0"
+            VALUE "FileVersion",      NIIX_VERSION_STR "\0"
+            VALUE "InternalName",     "NiiXTorrent.exe\0"
+            VALUE "LegalCopyright",   "Copyright (C) 2026 techniix\0"
+            VALUE "OriginalFilename", "NiiXTorrent.exe\0"
+            VALUE "ProductName",      "NiiX Torrent\0"
+            VALUE "ProductVersion",   NIIX_VERSION_STR "\0"
         END
     END
     BLOCK "VarFileInfo"

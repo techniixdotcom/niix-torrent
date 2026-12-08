@@ -2,16 +2,15 @@
 
 #include <sstream>
 
-
 #include <wx/filepicker.h>
 #include <wx/listctrl.h>
 #include <wx/tokenzr.h>
 
-#include "../clientdata.hpp"
 #include "../../core/configuration.hpp"
 #include "../../core/utils.hpp"
-#include "listeninterfacedialog.hpp"
+#include "../clientdata.hpp"
 #include "../translator.hpp"
+#include "listeninterfacedialog.hpp"
 
 struct NetworkAdapter
 {
@@ -33,7 +32,7 @@ PreferencesConnectionPage::PreferencesConnectionPage(wxWindow* parent, std::shar
     m_cfg(cfg)
 {
     wxStaticBoxSizer* listenSizer = new wxStaticBoxSizer(wxHORIZONTAL, this, i18n("listen_interface"));
- 
+
     m_listenInterfaces = new wxListView(listenSizer->GetStaticBox(), wxID_ANY, wxDefaultPosition, wxDefaultSize, wxLC_REPORT | wxLC_SINGLE_SEL);
     m_listenInterfaces->AppendColumn(i18n("address"), wxLIST_FORMAT_LEFT, FromDIP(180));
     m_listenInterfaces->AppendColumn(i18n("port"), wxLIST_FORMAT_RIGHT);

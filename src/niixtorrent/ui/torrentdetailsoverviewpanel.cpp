@@ -2,23 +2,21 @@
 
 #include <fmt/format.h>
 #include <fmt/xchar.h>
+#include <libtorrent/torrent_status.hpp>
 #include <wx/clipbrd.h>
 #include <wx/dcbuffer.h>
 #include <wx/sizer.h>
 
-#include <libtorrent/torrent_status.hpp>
-
 #include "../bittorrent/torrenthandle.hpp"
 #include "../bittorrent/torrentstatus.hpp"
-#include "../core/utils.hpp"
 #include "../core/configuration.hpp"
+#include "../core/utils.hpp"
 #include "theme.hpp"
 #include "translator.hpp"
 #include "widgets/pieceprogressbar.hpp"
 
 using pt::UI::TorrentDetailsOverviewPanel;
 
-// Field captions: muted so the values stand out.
 static wxStaticText* BoldLabel(wxWindow* parent, wxWindowID id, wxString const& text)
 {
     auto s = new wxStaticText(parent, id, text);
@@ -145,7 +143,7 @@ TorrentDetailsOverviewPanel::TorrentDetailsOverviewPanel(wxWindow* parent, wxWin
         m_pieceProgress = new Widgets::PieceProgressBar(this, wxID_ANY);
         m_mainSizer->Add(m_pieceProgress, 0, wxEXPAND | wxTOP | wxRIGHT | wxLEFT, FromDIP(12));
     }
-    
+
     m_mainSizer->Add(m_sizer, 1, wxALL | wxEXPAND, FromDIP(12));
 
     this->SetSizer(m_mainSizer);

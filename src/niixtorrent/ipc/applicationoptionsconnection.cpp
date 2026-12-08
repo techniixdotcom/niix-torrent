@@ -1,16 +1,14 @@
 #include "applicationoptionsconnection.hpp"
 
-#include <boost/log/trivial.hpp>
 #include <nlohmann/json.hpp>
 #include <wx/taskbarbutton.h>
 
 #include "../applicationoptions.hpp"
+#include "../core/log.hpp"
 #include "../ui/mainframe.hpp"
 
 using json = nlohmann::json;
 using pt::IPC::ApplicationOptionsConnection;
-
-
 
 ApplicationOptionsConnection::ApplicationOptionsConnection(pt::UI::MainFrame* frame)
     : m_frame(frame)
@@ -36,7 +34,7 @@ bool ApplicationOptionsConnection::OnExecute(const wxString&, const void *data, 
             }
             catch (std::exception const& e)
             {
-                BOOST_LOG_TRIVIAL(error) << "Failed to parse application options JSON: " << e.what();
+                LOG(error) << "Failed to parse application options JSON: " << e.what();
                 return;
             }
 

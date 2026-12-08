@@ -4,10 +4,9 @@
 #include <fstream>
 #include <sstream>
 
+#include "../ui/theme.hpp"
 #include "database.hpp"
 #include "environment.hpp"
-
-#include "../ui/theme.hpp"
 
 namespace fs = std::filesystem;
 
@@ -26,7 +25,7 @@ bool Configuration::GetValue(std::string const& key, std::string& val)
 {
     auto stmt = m_db->CreateStatement("SELECT IFNULL(value, default_value) FROM setting WHERE key = ?");
     stmt->Bind(1, key);
-    
+
     if (!stmt->Execute())
     {
         return false;
@@ -215,14 +214,4 @@ void Configuration::UpsertListenInterface(Configuration::ListenInterface const& 
         stmt->Bind(3, iface.id);
         stmt->Execute();
     }
-}
-
-bool Configuration::IsSystemDarkMode()
-{
-    return pt::UI::Theme::IsSystemDark();
-}
-
-bool Configuration::IsDarkMode()
-{
-    return pt::UI::Theme::IsDark();
 }

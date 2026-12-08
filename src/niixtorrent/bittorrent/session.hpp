@@ -31,7 +31,6 @@ public:
         this->SetData(event.GetData());
     }
 
-    // Required for sending with wxPostEvent()
     wxEvent* Clone() const { return new NiixCommandEvent(*this); }
 
     T GetData() const { return m_data; }
@@ -87,8 +86,6 @@ namespace BitTorrent
         void AddMetadataSearch(std::vector<libtorrent::info_hash_t> const& hashes);
         void AddTorrent(libtorrent::add_torrent_params const& params);
 
-        // Writes the torrent's .torrent file to `destination` (asynchronously,
-        // once libtorrent has assembled it).
         void ExportTorrentFile(TorrentHandle* torrent, std::filesystem::path const& destination);
 
         bool HasTorrent(libtorrent::info_hash_t const& hash);
@@ -121,7 +118,7 @@ namespace BitTorrent
         wxEvtHandler* m_parent;
         wxTimer* m_timer;
         wxTimer* m_resumeDataTimer;
-        
+
         std::unique_ptr<libtorrent::session> m_session;
         std::shared_ptr<Core::Database> m_db;
         std::shared_ptr<Core::Configuration> m_cfg;

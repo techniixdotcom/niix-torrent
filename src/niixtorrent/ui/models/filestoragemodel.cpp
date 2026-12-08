@@ -1,22 +1,21 @@
 #include "filestoragemodel.hpp"
 
-#include "../../core/utils.hpp"
-#include "../icons.hpp"
-#include "../widgets/progressrenderer.hpp"
-#include "../theme.hpp"
-#include "../translator.hpp"
-
-#include <boost/algorithm/string.hpp>
 #include <filesystem>
+
+#include <libtorrent/file_storage.hpp>
+#include <libtorrent/torrent_info.hpp>
+#include <wx/tokenzr.h>
 
 #ifdef _WIN32
 #include <Windows.h>
 #include <shellapi.h>
 #endif
 
-#include <libtorrent/file_storage.hpp>
-#include <libtorrent/torrent_info.hpp>
-#include <wx/tokenzr.h>
+#include "../../core/utils.hpp"
+#include "../icons.hpp"
+#include "../theme.hpp"
+#include "../translator.hpp"
+#include "../widgets/progressrenderer.hpp"
 
 namespace fs = std::filesystem;
 namespace lt = libtorrent;
@@ -26,14 +25,13 @@ static wxIcon FolderIcon;
 static wxIcon UnknownIcon;
 
 FileStorageModel::FileStorageModel(std::function<void(wxDataViewItemArray&, lt::download_priority_t)> const& priorityChanged)
-    : m_priorityChangedCallback(priorityChanged),
-    m_root(std::make_shared<Node>())
+    : m_root(std::make_shared<Node>()),
+    m_priorityChangedCallback(priorityChanged)
 {
 #ifdef _WIN32
-    // The shell's own small icons, as Explorer shows them.
     if (!FolderIcon.IsOk())
     {
-        SHFILEINFO shfi = { 0 };
+        SHFILEINFO shfi = {};
         SHGetFileInfo(
             TEXT("empty"),
             FILE_ATTRIBUTE_DIRECTORY,
@@ -54,7 +52,6 @@ FileStorageModel::FileStorageModel(std::function<void(wxDataViewItemArray&, lt::
         }
     }
 #else
-    // Themed glyphs elsewhere; the size follows the display scale.
     if (!FolderIcon.IsOk())
     {
         wxSize size = wxWindow::FromDIP(wxSize(16, 16), nullptr);
@@ -124,16 +121,13 @@ void FileStorageModel::RebuildTree(std::shared_ptr<const lt::torrent_info> ti)
     {
         std::shared_ptr<Node> currentNode = m_root;
 
+        std::string const path = files.file_path(idx);
         std::vector<std::string> parts;
-        boost::split(
-            parts,
-            files.file_path(idx),
-            // libtorrent uses the platform's separator.
-            [](char c) { return c == '\\' || c == '/'; });
 
-        if (parts.size() > 0)
+        for (size_t start = 0, pos = path.find_first_of("\\/"); pos != std::string::npos; pos = path.find_first_of("\\/", start))
         {
-            parts.pop_back();
+            parts.push_back(path.substr(start, pos - start));
+            start = pos + 1;
         }
 
         for (auto const& part : parts)
@@ -174,7 +168,7 @@ void FileStorageModel::RebuildTree(std::shared_ptr<const lt::torrent_info> ti)
 #ifdef _WIN32
             if (m_icons.find(extension) == m_icons.end())
             {
-                SHFILEINFO shfi = { 0 };
+                SHFILEINFO shfi = {};
                 SHGetFileInfo(
                     Utils::toStdWString(extension).c_str(),
                     FILE_ATTRIBUTE_NORMAL,
@@ -349,7 +343,7 @@ bool FileStorageModel::SetValue(const wxVariant &variant, const wxDataViewItem &
                 arr.push_back(wxDataViewItem(static_cast<void*>(node)));
             }
 
-            for (auto const [key,n] : node->children) { recursiveSkip(arr, n.get(), prio); }
+            for (auto const& [key, n] : node->children) { recursiveSkip(arr, n.get(), prio); }
         };
 
         wxDataViewCheckIconText checkIconText;
@@ -386,7 +380,6 @@ wxDataViewItem FileStorageModel::GetParent(const wxDataViewItem &item) const
 
 bool FileStorageModel::IsContainer(const wxDataViewItem &item) const
 {
-    // Override this to indicate of item is a container, i.e. if it can have child items.
     if (!item.IsOk()) { return true; }
     Node* node = static_cast<Node*>(item.GetID());
     return !(node->children.empty());

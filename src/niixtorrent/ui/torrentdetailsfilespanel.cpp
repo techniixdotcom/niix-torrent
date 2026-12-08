@@ -20,8 +20,8 @@ enum
 
 TorrentDetailsFilesPanel::TorrentDetailsFilesPanel(wxWindow* parent, wxWindowID id)
     : wxPanel(parent, id),
-    m_fileList(new TorrentFileListView(this, wxID_ANY)),
     m_filesModel(new Models::FileStorageModel()),
+    m_fileList(new TorrentFileListView(this, wxID_ANY)),
     m_torrent(nullptr)
 {
     m_fileList->AssociateModel(m_filesModel);

@@ -1,13 +1,12 @@
 #include "peerlistmodel.hpp"
 
-#include "../widgets/progressrenderer.hpp"
-
 #include <fmt/format.h>
 #include <fmt/xchar.h>
 #include <libtorrent/peer_info.hpp>
 
 #include "../../core/utils.hpp"
 #include "../translator.hpp"
+#include "../widgets/progressrenderer.hpp"
 
 namespace lt = libtorrent;
 using pt::UI::Models::PeerListModel;
@@ -49,8 +48,6 @@ void PeerListModel::Update(std::vector<lt::peer_info> const& peers)
             ++it;
         }
     }
-
-    // Add or update new data
 
     for (auto it = peers.begin(); it != peers.end(); it++)
     {

@@ -1,12 +1,11 @@
 #include "torrenthandle.hpp"
 
-#include "ltcompat.hpp"
-
 #include <libtorrent/announce_entry.hpp>
 #include <libtorrent/session.hpp>
 #include <libtorrent/torrent_handle.hpp>
 #include <libtorrent/torrent_status.hpp>
 
+#include "magneturi.hpp"
 #include "session.hpp"
 #include "torrentstatus.hpp"
 
@@ -229,11 +228,6 @@ void TorrentHandle::SetFilePriorities(std::vector<lt::download_priority_t> prior
     m_th->prioritize_files(priorities);
 }
 
-void TorrentHandle::SetFilePriority(lt::file_index_t index, lt::download_priority_t priority)
-{
-    m_th->file_priority(index, priority);
-}
-
 void TorrentHandle::SetSequentialDownload(bool seq)
 {
     if (seq)
@@ -324,8 +318,6 @@ std::unique_ptr<TorrentStatus> TorrentHandle::Update(lt::torrent_status const& t
     if (ts.errc)
     {
         error = ts.errc.message();
-
-        // If we have an error in a file, get file info
 
         if (ts.error_file >= lt::file_index_t{ 0 } && ti)
         {

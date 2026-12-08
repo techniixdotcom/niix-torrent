@@ -1,30 +1,4 @@
 ﻿#Requires -Version 5.1
-<#
-.SYNOPSIS
-    Uploads the source code to GitHub.
-
-.DESCRIPTION
-        .\scripts\publish.ps1                       # commit everything and push to main
-        .\scripts\publish.ps1 "Linux port, v2.0"    # ... with your own commit message
-
-    Works from a fresh unzip as well as from an existing clone. When the folder
-    is not a git repository yet, it is connected to the GitHub repository first
-    and your files are committed ON TOP of the history that is already there -
-    nothing on GitHub is overwritten and no force-push is used.
-
-    Build output and downloaded dependencies (build-*, dist, vendor\...) are
-    excluded by .gitignore. Signing in to GitHub is handled by Git itself: the
-    first push opens a browser window (Git Credential Manager).
-
-.PARAMETER Message
-    Commit message. Defaults to "NiiX Torrent <version>".
-
-.PARAMETER Remote
-    Repository URL.
-
-.PARAMETER Branch
-    Branch to push.
-#>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
@@ -42,17 +16,14 @@ if (-not $Message) { $Message = "NiiX Torrent $Version" }
 
 Set-Location $Root
 
-# Never hand output to a pager; the script should not stop for a key press.
 $env:GIT_PAGER = 'cat'
 
 function Invoke-Git {
-    # Runs git and stops the script when it fails.
     & git @args
     if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed (exit code $LASTEXITCODE)." }
 }
 
 function Test-Git {
-    # Runs git quietly and reports success as $true / $false.
     $previous = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
@@ -66,7 +37,6 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Run .\build.ps1 once (it installs Git), open a new terminal and try again."
 }
 
-# Git needs to know who is committing.
 $userName  = (& git config user.name)  2>$null
 $userEmail = (& git config user.email) 2>$null
 if (-not $userName -or -not $userEmail) {
@@ -81,8 +51,6 @@ if (-not (Test-Path (Join-Path $Root ".git"))) {
     Invoke-Git remote add origin $Remote
 
     if (Test-Git fetch --quiet origin $Branch) {
-        # Adopt the existing history without touching the files in this
-        # folder: they become the next commit on top of it.
         Invoke-Git reset --quiet --mixed FETCH_HEAD
         [void](Test-Git branch --quiet "--set-upstream-to=origin/$Branch" $Branch)
         Write-Host "[git] continuing from the existing history on GitHub" -ForegroundColor Cyan
@@ -103,8 +71,6 @@ else {
 
 Invoke-Git add --all
 
-# Keep the shell scripts executable for Linux checkouts - Windows has no
-# executable bit, so it is recorded in the git index directly.
 Invoke-Git update-index --chmod=+x build.sh scripts/bootstrap.sh scripts/prereqs.sh scripts/publish.sh
 
 if (Test-Git diff --cached --quiet) {

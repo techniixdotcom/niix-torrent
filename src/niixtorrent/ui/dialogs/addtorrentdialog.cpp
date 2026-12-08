@@ -4,8 +4,6 @@
 
 #include <libtorrent/add_torrent_params.hpp>
 #include <libtorrent/torrent_info.hpp>
-
-#include "../../bittorrent/ltcompat.hpp"
 #include <wx/bmpcbox.h>
 #include <wx/dataview.h>
 #include <wx/listctrl.h>
@@ -13,7 +11,6 @@
 #include <wx/sizer.h>
 #include <wx/splitter.h>
 
-#include "addtrackerdialog.hpp"
 #include "../../bittorrent/addparams.hpp"
 #include "../../bittorrent/session.hpp"
 #include "../../core/configuration.hpp"
@@ -23,17 +20,18 @@
 #include "../models/filestoragemodel.hpp"
 #include "../translator.hpp"
 #include "../widgets/tabbook.hpp"
+#include "addtrackerdialog.hpp"
 
 using pt::UI::Dialogs::AddTorrentDialog;
 
 AddTorrentDialog::AddTorrentDialog(wxWindow* parent, wxWindowID id, lt::add_torrent_params& params, std::shared_ptr<pt::Core::Database> db, std::shared_ptr<pt::Core::Configuration> cfg, std::shared_ptr<pt::BitTorrent::Session> session)
     : wxDialog(parent, id, GetTorrentDisplayName(params), wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER),
-    m_params(params),
-    m_db(db),
-    m_cfg(cfg),
-    m_session(session),
+    m_splitter(new wxSplitterWindow(this, wxID_ANY)),
     m_filesModel(new Models::FileStorageModel(std::bind(&AddTorrentDialog::SetFilePriorities, this, std::placeholders::_1, std::placeholders::_2))),
-    m_splitter(new wxSplitterWindow(this, wxID_ANY))
+    m_params(params),
+    m_cfg(cfg),
+    m_db(db),
+    m_session(session)
 {
     m_splitter->SetWindowStyleFlag(
         m_splitter->GetWindowStyleFlag() | wxSP_LIVE_UPDATE | wxSP_BORDER);
@@ -74,7 +72,6 @@ AddTorrentDialog::AddTorrentDialog(wxWindow* parent, wxWindowID id, lt::add_torr
 
     optionsSizer->Add(optionsGrid, 1, wxEXPAND);
 
-    // tabs with collections
     auto nb = new Widgets::TabBook(infoPanel, wxID_ANY);
 
     auto trackersPage = new wxPanel(nb->GetPageParent(), wxID_ANY);
@@ -83,7 +80,6 @@ AddTorrentDialog::AddTorrentDialog(wxWindow* parent, wxWindowID id, lt::add_torr
     m_trackers->AppendColumn(i18n("url"), wxLIST_FORMAT_LEFT, FromDIP(300));
     m_trackers->AppendColumn(i18n("tier"), wxLIST_FORMAT_RIGHT, FromDIP(50));
 
-    // The URL column takes whatever width the tier column leaves.
     m_trackers->Bind(
         wxEVT_SIZE,
         [this](wxSizeEvent& evt)
@@ -93,7 +89,6 @@ AddTorrentDialog::AddTorrentDialog(wxWindow* parent, wxWindowID id, lt::add_torr
             if (available > FromDIP(80)) { m_trackers->SetColumnWidth(0, available); }
         });
 
-    // U+2212 MINUS SIGN lines up with the plus; a hyphen looks lost.
     m_addTracker = new wxButton(trackersPage, ptID_TRACKERS_ADD, "+", wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
     m_removeTracker = new wxButton(trackersPage, ptID_TRACKERS_REMOVE, wxString::FromUTF8("\xE2\x88\x92"), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT);
     m_addTracker->SetMinSize(wxSize(FromDIP(36), -1));
@@ -165,7 +160,6 @@ AddTorrentDialog::AddTorrentDialog(wxWindow* parent, wxWindowID id, lt::add_torr
         wxDATAVIEW_CELL_INERT,
         FromDIP(80));
 
-    // Ugly hack to prevent the last "real" column from stretching.
     m_filesView->AppendColumn(new wxDataViewColumn(wxEmptyString, new wxDataViewTextRenderer(), Models::FileStorageModel::Columns::_Max, 0));
 
     nameCol->GetRenderer()->EnableEllipsize(wxELLIPSIZE_END);
@@ -342,7 +336,6 @@ AddTorrentDialog::~AddTorrentDialog()
         stmt->Execute();
     }
 
-    // Remove all entries except the last 5
     m_db->Execute("DELETE FROM path_history WHERE id NOT IN (SELECT id FROM path_history WHERE type = 'add_torrent_dialog' ORDER BY timestamp DESC LIMIT 5)");
 }
 
@@ -352,7 +345,7 @@ void AddTorrentDialog::MetadataFound(std::shared_ptr<const lt::torrent_info> con
         || (ti->info_hashes().has_v1() && ti->info_hashes().v1 == m_params.info_hashes.v1)
         || (ti->info_hashes().has_v2() && ti->info_hashes().v2 == m_params.info_hashes.v2))
     {
-        pt::BitTorrent::SetTorrentInfo(m_params, ti);
+        m_params.ti = ti;
         Load();
     }
 }
@@ -423,8 +416,6 @@ wxString AddTorrentDialog::GetTorrentDisplayInfoHash(libtorrent::add_torrent_par
 
 wxString AddTorrentDialog::GetTorrentDisplayComment(libtorrent::add_torrent_params const& params)
 {
-    // The comment lives outside the info section, so it travels with the
-    // add_torrent_params (filled in by lt::load_torrent_buffer).
     if (!params.comment.empty())
     {
         return wxString::FromUTF8(params.comment);
@@ -472,7 +463,6 @@ void AddTorrentDialog::Load()
         m_filesModel->Cleared();
     }
 
-    // set correct label item
     m_torrentLabel->SetSelection(0);
     for (uint32_t i = 0; i < m_torrentLabel->GetCount(); i++)
     {
@@ -513,23 +503,18 @@ void AddTorrentDialog::OnOk(wxCommandEvent&)
 {
     try
     {
-        // this can fail in libtorrent if some params are not set.
-        // unlikely since we should validate everything here in this
-        // dialog, but to be safe.
         m_session->AddTorrent(m_params);
         Close();
     }
     catch (std::exception const& ex)
     {
-        BOOST_LOG_TRIVIAL(error) << "Failed to add torrent: " << ex.what();
+        LOG(error) << "Failed to add torrent: " << ex.what();
         wxMessageBox(ex.what(), "NiiX Torrent", wxICON_ERROR | wxOK, this);
     }
 }
 
 void AddTorrentDialog::OnRemoveTracker(wxCommandEvent&)
 {
-    // The list shows m_params.trackers in order, so row == index. Remove from
-    // the back so earlier indices stay valid.
     std::vector<long> rows;
 
     for (long selected = m_trackers->GetFirstSelected(); selected >= 0; selected = m_trackers->GetNextSelected(selected))

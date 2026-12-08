@@ -5,13 +5,14 @@
 #include <wx/wx.h>
 #endif
 
+#include <memory>
+#include <set>
+#include <vector>
+
 #include <libtorrent/add_torrent_params.hpp>
 #include <libtorrent/download_priority.hpp>
 #include <libtorrent/fwd.hpp>
 #include <libtorrent/info_hash.hpp>
-#include <memory>
-#include <set>
-#include <vector>
 
 class wxBitmapComboBox;
 class wxButton;
@@ -54,8 +55,7 @@ namespace Dialogs
     private:
         enum
         {
-            ptID_TORRENTS_COMBO = wxID_HIGHEST + 1,
-            ptID_LABEL_COMBO,
+            ptID_LABEL_COMBO = wxID_HIGHEST + 1,
             ptID_SAVE_PATH_INPUT,
             ptID_SAVE_PATH_BROWSE,
             ptID_FILE_LIST,

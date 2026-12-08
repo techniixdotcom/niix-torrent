@@ -1,26 +1,13 @@
 #!/usr/bin/env bash
-# Installs whatever is needed to build NiiX Torrent on Linux. Sourced by
-# build.sh and scripts/bootstrap.sh:
-#
-#   source scripts/prereqs.sh
-#   ensure_prereqs native     # compiler, CMake, Ninja, GTK 3 and friends
-#   ensure_prereqs flatpak    # flatpak + flatpak-builder
-#
-# System packages are installed with the distribution's package manager
-# (apt, dnf, pacman or zypper) - through sudo when not running as root. A
-# CMake that is too old is replaced by an official binary unpacked into
-# vendor/tools (nothing system-wide is touched for that).
-#
-# Set NIIX_NO_INSTALL=1 to only check and report what is missing.
 
 NIIX_CMAKE_MIN="3.28"
-NIIX_CMAKE_VERSION="4.4.5"      # downloaded when the system CMake is too old
+NIIX_CMAKE_VERSION="4.4.5"
 
 _prereq_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 _have() { command -v "$1" >/dev/null 2>&1; }
 
-_version_ge() {  # _version_ge <have> <want>
+_version_ge() {
     [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]
 }
 
@@ -50,7 +37,6 @@ _package_manager() {
     return 1
 }
 
-# _install_packages <what> : installs the package set for the detected distribution
 _install_packages() {
     local what="$1" pm
     pm="$(_package_manager)" || {
@@ -87,7 +73,6 @@ _install_packages() {
     esac
 }
 
-# Official CMake binary into vendor/tools when the distribution's is too old.
 _install_local_cmake() {
     local arch dir url
     case "$(uname -m)" in
@@ -113,8 +98,6 @@ _missing_native() {
     done
     _have cmake || missing+=("cmake")
     if _have pkg-config; then
-        # ayatana-appindicator3: the notification area icon on Wayland and on
-        # current desktops (StatusNotifierItem); without it there is no tray icon.
         for module in gtk+-3.0 openssl sqlite3 libcurl libnotify ayatana-appindicator3-0.1; do
             pkg-config --exists "$module" 2>/dev/null || missing+=("$module")
         done

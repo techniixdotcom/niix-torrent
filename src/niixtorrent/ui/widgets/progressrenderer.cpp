@@ -1,11 +1,11 @@
 #include "progressrenderer.hpp"
 
-#include <wx/dcclient.h>
-#include <wx/graphics.h>
-
 #include <algorithm>
 #include <cmath>
 #include <memory>
+
+#include <wx/dcclient.h>
+#include <wx/graphics.h>
 
 #include "../theme.hpp"
 
@@ -18,10 +18,8 @@ long ProgressRenderer::Encode(float progress, Kind kind)
 {
     progress = std::clamp(progress, 0.0f, 1.0f);
 
-    // Tenths of a percent, 0..1000.
     long permille = std::lround(progress * 1000.0f);
 
-    // Never show a rounded-up "100.0 %" for something that is not finished.
     if (permille == 1000 && progress < 1.0f) { permille = 999; }
 
     return static_cast<long>(kind) * KindMultiplier + permille;
@@ -48,7 +46,15 @@ bool ProgressRenderer::GetValue(wxVariant& value) const
 wxSize ProgressRenderer::GetSize() const
 {
     wxWindow* view = GetView();
-    return view != nullptr ? view->FromDIP(wxSize(100, 18)) : wxSize(100, 18);
+    wxSize size = view != nullptr ? view->FromDIP(wxSize(100, 18)) : wxSize(100, 18);
+
+    if (wxDataViewColumn* column = GetOwner())
+    {
+        int width = column->GetWidth();
+        if (width > 0) { size.x = width; }
+    }
+
+    return size;
 }
 
 #if wxUSE_ACCESSIBILITY
@@ -81,7 +87,6 @@ bool ProgressRenderer::Render(wxRect cell, wxDC* dc, int state)
         ? Theme::Blend(Theme::Text(), Theme::Selection(), 0.14)
         : Theme::Track();
 
-    // A slim bar, vertically centred in the cell.
     wxRect bar = cell;
     bar.Deflate(dip(2), 0);
     int height = std::min(cell.height - dip(4), dip(16));
@@ -105,8 +110,6 @@ bool ProgressRenderer::Render(wxRect cell, wxDC* dc, int state)
 
         if (filled > 0)
         {
-            // Clip a full-width rounded bar so the fill keeps the same corners
-            // as the track at every percentage.
             gc->PushState();
             gc->Clip(bar.x, bar.y, filled, bar.height);
             gc->SetBrush(wxBrush(fill));
@@ -130,7 +133,6 @@ bool ProgressRenderer::Render(wxRect cell, wxDC* dc, int state)
         }
     }
 
-    // Percentage: one decimal while in progress, none at the ends.
     wxString label = (permille == 0 || permille == 1000)
         ? wxString::Format("%ld%%", permille / 10)
         : wxString::Format("%ld.%ld%%", permille / 10, permille % 10);
@@ -147,8 +149,6 @@ bool ProgressRenderer::Render(wxRect cell, wxDC* dc, int state)
         int tx = bar.x + (bar.width - extent.x) / 2;
         int ty = bar.y + (bar.height - extent.y) / 2;
 
-        // Draw the text twice with complementary clipping so it stays
-        // readable both over the filled and the empty part of the bar.
         wxColour onTrack = Theme::Text();
         wxColour onFill = Theme::TextOn(fill);
 
