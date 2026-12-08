@@ -1,6 +1,6 @@
 # NiiX Torrent
 
-**Version 2.0 — maintained by: cuteLiLi / techniix / QuacK / decoi**
+**Version 2.0.1 — maintained by: cuteLiLi / techniix / QuacK / decoi**
 
 A fast, lightweight BitTorrent client for Windows and Linux, built in modern
 C++ on top of Rasterbar-libtorrent.
